@@ -22,7 +22,11 @@
 /* The section header row: the collapse toggle plus the view-options button,
    laid out the way the workspace section's header lays its label out against
    its own trailing controls (same height, gap, and inline padding). */
+/* The header is border-box on purpose: as content-box its width:100% plus the
+   4px inline padding spilled past the section's edge, landing the view-options
+   button 4px right of the workspace header's own icons. */
 .header {
+  box-sizing: border-box;
   flex: none;
   display: flex;
   align-items: center;
