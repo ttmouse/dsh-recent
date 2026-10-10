@@ -271,6 +271,37 @@ export function sessionRowId(row: HTMLElement): string {
 }
 
 /**
+ * One Workspace folder as a path prefix to match against: canonical, with a
+ * stored trailing separator tolerated, and the filesystem root reduced to the
+ * empty string so it never claims every session.
+ * @param path - the registry's `WorkspaceView.path`.
+ * @returns the folder to match, or `''` for a root that qualifies nothing.
+ */
+function folderPrefix(path: string): string {
+  return path.replace(/[/\\]+$/, '')
+}
+
+/**
+ * Whether one Session's directory sits inside any registered Workspace folder.
+ * A Session the registry never booked still belongs to the folder it ran in:
+ * another host's run, a standing automation, a headless pass all write their
+ * history under the project's own directory even though no Workspace claims
+ * the id.
+ * @param cwd - the session summary's working directory, when it has one.
+ * @param folders - the registered Workspace folders, already reduced by {@link folderPrefix}.
+ * @returns true when the directory equals a folder or lives under it.
+ */
+function insideWorkspaceFolder(cwd: string | undefined, folders: readonly string[]): boolean {
+  if (cwd === undefined || cwd === '') return false
+  const path = folderPrefix(cwd)
+  return folders.some(
+    folder =>
+      folder !== '' &&
+      (path === folder || path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`)),
+  )
+}
+
+/**
  * Newest session time of every group, keyed the way {@link groupKey} reads
  * groups. Membership is the shell's own: each Workspace owns the sessions the
  * registry accounts to it, and every other session belongs to
@@ -278,6 +309,14 @@ export function sessionRowId(row: HTMLElement): string {
  * holding none — and a group whose newest row is a blank provisional or an
  * archived session — ranks last, exactly as the 最近 list's own derivation
  * leaves them out.
+ *
+ * The trailing bucket is the one exception, because it is not a project and
+ * must not borrow a project's freshness: an unclaimed Session that ran inside
+ * a registered folder is that project's conversation (the folder the operator
+ * opened, whatever host wrote the log), so only a conversation that belongs to
+ * no registered folder at all can keep {@link UNGROUPED_KEY} in the fold. A
+ * registry that never booked the id leaves the Session in the shell's bucket,
+ * but it does not make the bucket recently used.
  * @param input - session catalog, workspace registry, and the registry-global archive set.
  * @returns newest history time per group key; absent keys hold no history.
  */
@@ -288,7 +327,10 @@ export function groupRecency(input: {
 }): Map<string, number> {
   const archived = new Set<SessionId>(input.archivedSessionIds)
   const owner = new Map<SessionId, string>()
+  const folders: string[] = []
   for (const workspace of input.workspaces) {
+    const folder = folderPrefix(workspace.path)
+    if (folder !== '') folders.push(folder)
     for (const id of workspace.sessionIds) {
       if (!owner.has(id)) owner.set(id, workspace.workspaceId)
     }
@@ -298,7 +340,9 @@ export function groupRecency(input: {
     const session = input.list.byId[id]
     if (session === undefined) continue
     if (session.origin === 'subagent' || session.blank || archived.has(session.id)) continue
-    const key = owner.get(session.id) ?? UNGROUPED_KEY
+    const claimed = owner.get(session.id)
+    if (claimed === undefined && insideWorkspaceFolder(session.cwd, folders)) continue
+    const key = claimed ?? UNGROUPED_KEY
     const held = newest.get(key)
     if (held === undefined || session.updatedAt > held) newest.set(key, session.updatedAt)
   }

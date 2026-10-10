@@ -243,6 +243,57 @@ describe('groupRecency', () => {
     const recency = groupRecency({ list: listState([]), workspaces: [workspace('empty', [])], archivedSessionIds: [] })
     expect(recency.size).toBe(0)
   })
+
+  it('does not let a project-folder session the registry never booked keep the bucket alive', () => {
+    const recency = groupRecency({
+      list: listState([
+        summary('booked', 100),
+        // Another host's run inside w1's own folder: it is w1's conversation,
+        // so it must not lend the trailing bucket its freshness.
+        summary('foreign', 900, { cwd: '/work/w1/plugin' }),
+        // A session outside every registered folder is genuinely ungrouped.
+        summary('loose', 50, { cwd: '/tmp/scratch' }),
+      ]),
+      workspaces: [workspace('w1', ['booked'])],
+      archivedSessionIds: [],
+    })
+    expect(recency.get('w1')).toBe(100)
+    expect(recency.get(UNGROUPED_KEY)).toBe(50)
+  })
+
+  it('treats a folder stored with a trailing separator as the folder it names', () => {
+    const recency = groupRecency({
+      list: listState([
+        summary('loose', 700, { cwd: '/tmp/scratch' }),
+        summary('sub', 900, { cwd: '/work/w1/sub' }),
+      ]),
+      // The subfolder session belongs to w1's folder even though the registry
+      // stored the path with a trailing separator, so only the loose session
+      // is left to speak for the bucket.
+      workspaces: [{ ...workspace('w1', []), path: '/work/w1/' }],
+      archivedSessionIds: [],
+    })
+    expect(recency.get(UNGROUPED_KEY)).toBe(700)
+  })
+
+  it('keeps a sibling directory that only shares a name prefix out of the folder', () => {
+    const recency = groupRecency({
+      list: listState([summary('lookalike', 800, { cwd: '/work/w1nested' })]),
+      workspaces: [workspace('w1', [])],
+      archivedSessionIds: [],
+    })
+    expect(recency.get(UNGROUPED_KEY)).toBe(800)
+  })
+
+  it('counts a claimed session whatever directory it ran in', () => {
+    const recency = groupRecency({
+      list: listState([summary('booked', 400, { cwd: '/elsewhere/run' })]),
+      workspaces: [workspace('w1', ['booked'])],
+      archivedSessionIds: [],
+    })
+    expect(recency.get('w1')).toBe(400)
+    expect(recency.has(UNGROUPED_KEY)).toBe(false)
+  })
 })
 
 describe('splitByRecency', () => {

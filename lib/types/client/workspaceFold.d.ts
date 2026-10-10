@@ -163,6 +163,14 @@ export declare function sessionRowId(row: HTMLElement): string;
  * holding none — and a group whose newest row is a blank provisional or an
  * archived session — ranks last, exactly as the 最近 list's own derivation
  * leaves them out.
+ *
+ * The trailing bucket is the one exception, because it is not a project and
+ * must not borrow a project's freshness: an unclaimed Session that ran inside
+ * a registered folder is that project's conversation (the folder the operator
+ * opened, whatever host wrote the log), so only a conversation that belongs to
+ * no registered folder at all can keep {@link UNGROUPED_KEY} in the fold. A
+ * registry that never booked the id leaves the Session in the shell's bucket,
+ * but it does not make the bucket recently used.
  * @param input - session catalog, workspace registry, and the registry-global archive set.
  * @returns newest history time per group key; absent keys hold no history.
  */
