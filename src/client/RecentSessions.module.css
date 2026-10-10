@@ -107,6 +107,30 @@
   transition: transform 150ms var(--ds-ease-in-out);
 }
 
+/* The 置顶 area: the pin read across projects, portalled in front of the
+   workspace section's header — above the 工作区 label, so it reads as a
+   standing block of the sidebar rather than as the project tree's first item.
+   It shares the section's header rhythm (the same 36px toggle row with the
+   disclosure chevron) and folds the same way; what it does not have is a rule
+   under it — the gap between the block and the workspace header is the only
+   separator the column needs. */
+.pinnedBlock {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+/* The count: the one number that says how much the area holds, trailing the
+   chevron so it annotates the label instead of competing with it. */
+.pinnedCount {
+  margin-left: 2px;
+  color: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .list {
   list-style: none;
   margin: 0;

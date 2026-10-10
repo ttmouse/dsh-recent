@@ -6,6 +6,7 @@ export const NS = 'recent'
 /** The recent-section dictionary key set (the source of truth for both locales). */
 export type RecentKey =
   | 'section.recent'
+  | 'section.pinned'
   | 'view.options'
   | 'view.showWorkspace'
   | 'fold.expandWorkspaces'
@@ -56,6 +57,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
  */
 export const zh: Record<RecentKey, string> = {
   'section.recent': '最近',
+  'section.pinned': '置顶',
   'view.options': '视图选项',
   'view.showWorkspace': '显示项目名称',
   'fold.expandWorkspaces': '展开其余 {n} 个工作区',
@@ -96,6 +98,7 @@ export const zh: Record<RecentKey, string> = {
 /** English dictionary, checked complete against the zh key set. */
 export const en: Record<RecentKey, string> = {
   'section.recent': 'Recent',
+  'section.pinned': 'Pinned',
   'view.options': 'View options',
   'view.showWorkspace': 'Show project names',
   'fold.expandWorkspaces': 'Show {n} more workspaces',

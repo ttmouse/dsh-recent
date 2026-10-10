@@ -3,7 +3,7 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { deriveRecentRows, growWindow, RECENT_PAGE_SIZE } from '../src/client/rows.ts'
+import { derivePinnedRows, deriveRecentRows, growWindow, RECENT_PAGE_SIZE } from '../src/client/rows.ts'
 
 const sid = (value: string): SessionId => value as SessionId
 const wid = (value: string): WorkspaceId => value as WorkspaceId
@@ -121,16 +121,16 @@ describe('deriveRecentRows', () => {
     ])
   })
 
-  it('marks the pinned sessions, the way the workspace rows mark theirs', () => {
+  it('leaves the pinned sessions out of the timeline, for the 置顶 area to carry', () => {
+    // The column says each session once. A pinned conversation lives in the
+    // area above, so a copy of it sorted into the timeline by recency would be
+    // a row that jumps out of place the moment the pin is read.
     const list = listState([
       summary('pinned', { updatedAt: 20 }),
       summary('plain', { updatedAt: 10 }),
     ])
     const rows = deriveRecentRows({ ...base, list, pinnedSessionIds: [sid('pinned')] })
-    expect(rows.map(row => [row.id, row.pinned])).toEqual([
-      ['pinned', true],
-      ['plain', false],
-    ])
+    expect(rows.map(row => row.id)).toEqual(['plain'])
   })
 
   it('derives every session that holds history, not just the first page', () => {
@@ -199,6 +199,67 @@ describe('deriveRecentRows', () => {
       }),
     })
     expect(rows[0]?.pending).toBe('plan-review')
+  })
+})
+
+describe('derivePinnedRows', () => {
+  it('aggregates the pinned sessions of every workspace into one area', () => {
+    // The shell's pin only leads a session inside its own group; the area is
+    // the cross-project answer, so pins from two projects sit side by side.
+    const list = listState([
+      summary('a1', { updatedAt: 10, cwd: '/work/one' }),
+      summary('a2', { updatedAt: 90, cwd: '/work/one' }),
+      summary('b1', { updatedAt: 20, cwd: '/work/two' }),
+    ])
+    const rows = derivePinnedRows({
+      ...base,
+      list,
+      workspaces: [
+        workspace('w1', 'One', '/work/one', ['a1', 'a2']),
+        workspace('w2', 'Two', '/work/two', ['b1']),
+      ],
+      pinnedSessionIds: [sid('b1'), sid('a1')],
+    })
+    expect(rows.map(row => [row.id, row.workspace, row.pinned])).toEqual([
+      ['b1', 'Two', true],
+      ['a1', 'One', true],
+    ])
+  })
+
+  it('keeps the pin order of the Host instead of the history order', () => {
+    // The area lists decisions, not events: the most recently pinned leads even
+    // when its log is the oldest in the set.
+    const list = listState([
+      summary('old', { updatedAt: 1 }),
+      summary('newest-pin', { updatedAt: 2 }),
+    ])
+    const rows = derivePinnedRows({
+      ...base,
+      list,
+      pinnedSessionIds: [sid('newest-pin'), sid('old')],
+    })
+    expect(rows.map(row => row.id)).toEqual(['newest-pin', 'old'])
+  })
+
+  it('applies the same visibility rules as the timeline and never repeats a pin', () => {
+    const list = listState([
+      summary('kept', { updatedAt: 40 }),
+      summary('child', { updatedAt: 50, origin: 'subagent' }),
+      summary('archived', { updatedAt: 60 }),
+      summary('blank', { updatedAt: 70, blank: true }),
+    ])
+    const rows = derivePinnedRows({
+      ...base,
+      list,
+      archivedSessionIds: [sid('archived')],
+      pinnedSessionIds: [sid('child'), sid('archived'), sid('blank'), sid('kept'), sid('kept')],
+    })
+    expect(rows.map(row => row.id)).toEqual(['kept'])
+  })
+
+  it('holds nothing when no session is pinned', () => {
+    const rows = derivePinnedRows({ ...base, list: listState([summary('a', { updatedAt: 1 })]) })
+    expect(rows).toEqual([])
   })
 })
 

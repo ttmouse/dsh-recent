@@ -30,6 +30,18 @@
  * card is the shell's session card: full title, age, and the live-state line.
  * The two lists read as one column because they are the same rows: same
  * metrics, same colors, same elements, in every state.
+ *
+ * The section carries two areas, portalled to two different hosts. The 置顶
+ * area mounts in front of the workspace section's own header — above the 工作区
+ * label, so it reads as a standing block of the sidebar and not as the project
+ * tree's first item — and aggregates every pinned session across every
+ * workspace. The shell's pin only leads the session inside its own workspace
+ * group, so in a cross-project view the conversations the operator marked kept
+ * sinking under whatever was written to last; here they hold one block at the
+ * top, in the Host's own pin order, and they leave the timeline below so the
+ * column says each session once. The area folds from its own header, the way
+ * the timeline does. Both areas are the same rows; only the headers and the pin
+ * marker (a fact already stated by the area) differ.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -42,9 +54,9 @@ import {
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentPending, RecentRow } from './rows.ts'
-import { deriveRecentRows, FOLD_LIMIT, growWindow, RECENT_PAGE_SIZE } from './rows.ts'
+import { derivePinnedRows, deriveRecentRows, FOLD_LIMIT, growWindow, RECENT_PAGE_SIZE } from './rows.ts'
 import type { RecentActions } from './sessionActions.ts'
-import { groupRecency, loadWorkspaceExpanded, saveWorkspaceExpanded, WorkspaceListFold, workspaceListContainer } from './workspaceFold.ts'
+import { groupRecency, loadWorkspaceExpanded, saveWorkspaceExpanded, WorkspaceListFold, workspaceListContainer, workspaceSectionRoot } from './workspaceFold.ts'
 import { NS } from './locales.ts'
 import { loadShowWorkspace, saveShowWorkspace } from './viewOptions.ts'
 import css from './RecentSessions.module.css'
@@ -74,12 +86,12 @@ const LOAD_AHEAD_PX = 320
  * sections), and the section keeps its last one and stays hidden until the
  * workspace tree comes back.
  *
- * The same observer keeps the section the area's last child: the shell appends
+ * The same observer keeps the block the area's last child: the shell appends
  * new group sections (a workspace added while the column is open, the trailing
  * bucket for sessions no workspace claims) with a plain append, which lands them
- * *after* this block. A portal's position among React's children is not React's
- * to own, so putting it back is this side's job.
- * @param section - the section element, so the observer can re-place it.
+ * *after* this block. A portal's position among React's children is not
+ * React's to own, so putting it back is this side's job.
+ * @param section - the section element the observer re-places at the area's end.
  * @returns the area to portal into, or undefined before the browser mounts.
  */
 function useWorkspaceListArea(section: RefObject<HTMLElement | null>): HTMLElement | undefined {
@@ -105,6 +117,45 @@ function useWorkspaceListArea(section: RefObject<HTMLElement | null>): HTMLEleme
     return () => { observer.disconnect() }
   }, [section])
   return area
+}
+
+/**
+ * The 置顶 block's mount point: the workspace section's own root, ahead of the
+ * section header — above the 工作区 label, so the block reads as a standing
+ * area of the sidebar rather than as the project tree's first item. Unlike the
+ * recent list it deliberately sits *outside* the list's scroll area: what the
+ * operator pinned is the one part of the column that should not scroll away
+ * (and the block folds from its own header when its height is not wanted).
+ *
+ * Same self-healing contract as {@link useWorkspaceListArea}: the observer
+ * re-resolves the root when the shell replaces it, and re-prepends the block
+ * when anything lands before it.
+ * @param block - the pinned section element the observer re-places at the root's front.
+ * @returns the root to portal into, or undefined before the browser mounts.
+ */
+function useWorkspaceSectionFront(block: RefObject<HTMLElement | null>): HTMLElement | undefined {
+  const [root, setRoot] = useState<HTMLElement | undefined>(() => workspaceSectionRoot(document))
+  const current = useRef(root)
+  current.current = root
+  useEffect(() => {
+    const sync = () => {
+      const held = current.current
+      if (held?.isConnected !== true) {
+        const next = workspaceSectionRoot(document)
+        if (next !== undefined) setRoot(next)
+        return
+      }
+      const mounted = block.current
+      if (mounted !== null && mounted.parentElement === held && held.firstElementChild !== mounted) {
+        held.prepend(mounted)
+      }
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => { observer.disconnect() }
+  }, [block])
+  return root
 }
 
 /**
@@ -322,9 +373,12 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
  * @param props.showWorkspace - whether the row carries the project-name line.
  * @param props.separatesGroups - whether this row opens the idle group right
  *   after the running one, so its `li` carries the gap between the two states.
+ * @param props.inPinnedArea - whether the row sits in the 置顶 area, where the
+ *   resting pin marker says nothing (every row there is pinned) and only the
+ *   timeline's running/idle gap is a fact about its neighbours.
  * @returns the row element.
  */
-function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWorkspace, separatesGroups }: {
+function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWorkspace, separatesGroups, inPinnedArea }: {
   row: RecentRow
   now: number
   t: RecentTranslate
@@ -334,6 +388,7 @@ function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWo
   onHover: () => void
   showWorkspace: boolean
   separatesGroups: boolean
+  inPinnedArea?: boolean
 }): ReactNode {
   const state = rowState(row)
   const label = statusLabel(row, t)
@@ -409,7 +464,7 @@ function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWo
                   {row.pending === undefined ? timeLabel(t, row.updatedAt, now) : t(PENDING[row.pending].compact)}
                 </span>
               )}
-              {!active && row.pinned && (
+              {!active && row.pinned && inPinnedArea !== true && (
                 <span className={css.pinIndicator} role="img" aria-label={t('row.pinned')} title={t('row.pinned')}>
                   <IconPinFillRegular size={14} />
                 </span>
@@ -550,6 +605,10 @@ export function RecentSessions(
   const workspaces = useWorkspaces(snapshot => snapshot)
   const now = useNow()
   const [recentFolded, setRecentFolded] = useState(false)
+  // The 置顶 area's collapse is a state of the moment, like the timeline's: a
+  // pinned conversation stays pinned; hiding the block just clears the column's
+  // top for this visit.
+  const [pinnedFolded, setPinnedFolded] = useState(false)
   const [rendered, setRendered] = useState(RECENT_PAGE_SIZE)
   // The project-name line is a setting rather than a look, so unlike the folds
   // below it survives the column closing and the page reloading.
@@ -571,11 +630,29 @@ export function RecentSessions(
   // confirmation. One at a time: the dialog owns the screen while it is up.
   const [archiveRequest, setArchiveRequest] = useState<{ id: SessionId; title: string } | undefined>(undefined)
   const section = useRef<HTMLDivElement>(null)
+  const pinnedSection = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLLIElement>(null)
   const area = useWorkspaceListArea(section)
+  // The 置顶 block mounts one level higher: in front of the workspace section's
+  // header, so it reads as a standing area of the sidebar instead of as the
+  // project tree's first item.
+  const sectionRoot = useWorkspaceSectionFront(pinnedSection)
   const actions = useMemo<RecentActions>(() => ({ open, archive, stopAndArchive, pin, unpin, fork }),
     [open, archive, stopAndArchive, pin, unpin, fork])
   const rows = useMemo(() => deriveRecentRows({
+    list,
+    status,
+    workspaces: workspaces.items,
+    archivedSessionIds: workspaces.archivedSessionIds,
+    pinnedSessionIds: workspaces.pinnedSessionIds,
+    ungroupedLabel: t('workspace.ungrouped'),
+  }), [list, status, workspaces, t])
+  // The 置顶 area is the pin read across projects: the shell leads each
+  // workspace's own group with its pinned sessions, which in a flat column says
+  // nothing — the marked conversations sink under whatever was written to last.
+  // These rows are pulled out of the timeline below (the derivation leaves them
+  // out), so the column still carries each session once.
+  const pinnedRows = useMemo(() => derivePinnedRows({
     list,
     status,
     workspaces: workspaces.items,
@@ -674,8 +751,46 @@ export function RecentSessions(
     return () => { observer.disconnect() }
   }, [area, rendered, rows.length])
 
-  if (!wide || rows.length === 0) return null
+  if (!wide || (rows.length === 0 && pinnedRows.length === 0)) return null
   const visibleRows = rows.slice(0, rendered)
+
+  const pinnedBody = pinnedRows.length > 0 && (
+    <div ref={pinnedSection} className={css.pinnedBlock} data-slot="sidebar.pinned.section">
+      <div className={css.header}>
+        <button
+          type="button"
+          className={css.headerToggle}
+          aria-expanded={!pinnedFolded}
+          aria-label={t('section.pinned')}
+          onClick={() => { setPinnedFolded(current => !current) }}
+        >
+          <IconPinFillRegular size={12} />
+          {t('section.pinned')}
+          <IconChevronRightOutlineRegular className={pinnedFolded ? css.chevron : `${css.chevron} ${css.chevronOpen}`} />
+          <span className={css.pinnedCount}>{pinnedRows.length}</span>
+        </button>
+      </div>
+      {!pinnedFolded && <ul className={css.list}>
+        {pinnedRows.map(row => (
+          <RecentRowItem
+            key={`pinned:${row.id}`}
+            row={row}
+            now={now}
+            t={t}
+            actions={actions}
+            onArchive={archiveRow}
+            stale={hoveredID !== undefined && hoveredID !== row.id}
+            onHover={() => {
+              setHoveredID(current => current === row.id ? current : row.id)
+            }}
+            showWorkspace={showWorkspace}
+            separatesGroups={false}
+            inPinnedArea
+          />
+        ))}
+      </ul>}
+    </div>
+  )
 
   const body = (
     <div ref={section} className={css.section} data-slot="sidebar.recent.section">
@@ -732,10 +847,15 @@ export function RecentSessions(
       )}
     </div>
   )
-  // The workspace list's scroll area is where this belongs: as the last content
-  // of the 工作区 column, it follows the list instead of sitting at the column's
-  // foot, and the column's own scrolling carries the operator from the project
-  // tree into older sessions.
-  if (area === undefined) return null
-  return createPortal(body, area)
+  // The two blocks portal to two different hosts: the 置顶 area in front of the
+  // workspace section's header (a standing block of the sidebar, above the
+  // 工作区 label), the recent list at the end of the workspace list's scroll
+  // area (the column's last content, below the project tree).
+  if (sectionRoot === undefined || area === undefined) return null
+  return (
+    <>
+      {pinnedBody !== false && createPortal(pinnedBody, sectionRoot)}
+      {rows.length > 0 && createPortal(body, area)}
+    </>
+  )
 }

@@ -36,6 +36,11 @@ const tsx = readFileSync(
   'utf8',
 )
 
+const fold = readFileSync(
+  fileURLToPath(new URL('../src/client/workspaceFold.ts', import.meta.url)),
+  'utf8',
+)
+
 /**
  * The declarations of one rule, by exact selector text.
  * @param selector - the selector line, as written in the stylesheet.
@@ -160,5 +165,50 @@ describe('recent row hover geometry', () => {
     const fill = ruleBody('.row:hover::before,\n.rowActive::before,\n.rowCurrent::before')
     expect(fill, 'the current row must share the hover fill rule').toBeDefined()
     expect(fill).toMatch(/background:\s*var\(--dsw-alias-interactive-bg-hover\)/)
+  })
+})
+
+describe('pinned area', () => {
+  it('portals the area above the workspace header and the timeline to the list\'s end', () => {
+    // The pinned block mounts in front of the workspace section's own header —
+    // above the 工作区 label, so it reads as a standing area of the sidebar and
+    // not as the project tree's first item — while the timeline stays the
+    // workspace list's last content.
+    expect(tsx).toMatch(/useWorkspaceSectionFront\(pinnedSection\)/)
+    expect(tsx).toMatch(/createPortal\(pinnedBody, sectionRoot\)/)
+    expect(tsx).toMatch(/createPortal\(body, area\)/)
+    // The front host is the header's parent, resolved through the header's
+    // stable class so it answers even while the list is empty.
+    expect(fold).toMatch(/export function workspaceSectionRoot/)
+    expect(fold).toMatch(/querySelector<HTMLElement>\(`\[class\*="\$\{SECTION_HEADER_FRAGMENT\}"\]`\)/)
+  })
+
+  it('folds from its own header, like the timeline', () => {
+    const pinned = tsx.slice(tsx.indexOf('css.pinnedBlock'), tsx.indexOf('const body ='))
+    expect(pinned, 'the header is a toggle').toMatch(/onClick=\{\(\) => \{ setPinnedFolded/)
+    expect(pinned).toMatch(/aria-expanded=\{!pinnedFolded\}/)
+    expect(pinned).toMatch(/!pinnedFolded && <ul/)
+    expect(pinned, 'and it carries the section\'s own disclosure chevron').toMatch(/css\.chevronOpen/)
+  })
+
+  it('separates the two areas with space, not a rule', () => {
+    const block = ruleBody('.pinnedBlock')
+    expect(block, '.pinnedBlock must exist').toBeDefined()
+    expect(block).not.toMatch(/border/)
+    expect(block).toMatch(/padding-top/)
+  })
+
+  it('shows the section when only pinned sessions are left', () => {
+    // Pin every conversation and the timeline is empty; the area is still the
+    // thing the operator needs, so the section's empty check reads both lists.
+    expect(tsx).toMatch(/rows\.length === 0 && pinnedRows\.length === 0/)
+  })
+
+  it('drops the resting pin marker only inside the pinned area', () => {
+    // The area's header already says the block is the pins; a glyph on every
+    // one of its rows is the same fact typed twice. The timeline's rows keep it.
+    expect(tsx).toMatch(/row\.pinned && inPinnedArea !== true/)
+    const pinnedUse = tsx.slice(tsx.indexOf('pinnedRows.map'))
+    expect(pinnedUse).toMatch(/inPinnedArea/)
   })
 })

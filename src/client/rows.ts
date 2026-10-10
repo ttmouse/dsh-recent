@@ -10,6 +10,16 @@
  * title, age (or the pending-interaction label that replaces it), live state,
  * and pin membership — so a 最近 row and a workspace row describe the same
  * session with the same elements, down to the hover card.
+ *
+ * The shell's pin puts a session first *inside its own workspace group*, which
+ * says nothing to a column read across projects: the conversations an operator
+ * marked keep getting buried under whatever was written to last. {@link
+ * derivePinnedRows} is the answer for that — one aggregation over every
+ * workspace's pinned sessions, in the order the Host recorded the pins. The
+ * timeline then leaves those sessions out ({@link deriveRecentRows}): the
+ * column's scroll carries one list of history, so a session an operator pinned
+ * appears once, in the 置顶 area, and its pin is the reason it is not where it
+ * would have sorted by time.
  */
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -113,14 +123,13 @@ function currentSessionId(list: SessionListState): SessionId | undefined {
 }
 
 /**
- * Derive the 最近 rows: every session that holds history, across all
- * workspaces. Still-running sessions lead, then idle ones newest first. The list is complete — the section decides how much
- * of it to render at once, so scrolling can reach older sessions without the
- * derivation having thrown them away.
+ * Build every visible row once, keyed by session id: the same filters both
+ * areas share (subagent origin, blank, archived) and the same facts (title,
+ * workspace label, live state, pin membership, current selection).
  * @param input - list, workspace registry, archive and pin sets, session status, and the localized ungrouped label.
- * @returns rows in render order.
+ * @returns visible rows by session id, in no particular order.
  */
-export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
+function visibleRowsById(input: RecentRowsInput): Map<SessionId, RecentRow> {
   const { list, workspaces, archivedSessionIds, pinnedSessionIds, status } = input
   const archived = new Set<SessionId>(archivedSessionIds)
   const pinned = new Set<SessionId>(pinnedSessionIds)
@@ -131,7 +140,7 @@ export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
       if (!workspaceOf.has(id)) workspaceOf.set(id, workspace.title)
     }
   }
-  const rows: RecentRow[] = []
+  const byId = new Map<SessionId, RecentRow>()
   for (const id of list.ids) {
     const session = list.byId[id]
     if (session === undefined) continue
@@ -139,7 +148,7 @@ export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
     if (session.blank) continue
     if (archived.has(session.id)) continue
     const live = status.get(session.id)
-    rows.push({
+    byId.set(session.id, {
       id: session.id,
       title: session.displayTitle,
       workspace: workspaceOf.get(session.id) ?? pathLabel(session.cwd) ?? input.ungroupedLabel,
@@ -149,6 +158,54 @@ export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
       current: session.id === current,
       pinned: pinned.has(session.id),
     })
+  }
+  return byId
+}
+
+/**
+ * Derive the 置顶 area: every session the operator pinned, pulled out of the
+ * timeline and aggregated across every workspace — which is what the pin means
+ * here. The shell leads each *workspace group* with its pinned sessions, so a
+ * pinned conversation of one project still sat below another project's fresh
+ * history in a cross-project column; this area is the single place that answers
+ * "what did I mark to come back to". The order is the Host's own pin order
+ * (most recently pinned first), not the history order: the area is a list of
+ * decisions, and the newest decision leads. The rows are complete and never
+ * windowed — the operator pinned these on purpose, so none of them may sit
+ * behind a scroll page.
+ * @param input - the same derivation input {@link deriveRecentRows} reads.
+ * @returns pinned rows in pin order.
+ */
+export function derivePinnedRows(input: RecentRowsInput): RecentRow[] {
+  const byId = visibleRowsById(input)
+  const seen = new Set<SessionId>()
+  const rows: RecentRow[] = []
+  for (const id of input.pinnedSessionIds) {
+    if (seen.has(id)) continue
+    const row = byId.get(id)
+    if (row === undefined) continue
+    seen.add(id)
+    rows.push(row)
+  }
+  return rows
+}
+
+/**
+ * Derive the 最近 timeline: every session that holds history and is *not*
+ * pinned — the pinned ones live in the 置顶 area above instead, so a session
+ * never appears twice in the column. Still-running sessions lead, then idle
+ * ones newest first. The list is complete — the section decides how much
+ * of it to render at once, so scrolling can reach older sessions without the
+ * derivation having thrown them away.
+ * @param input - list, workspace registry, archive and pin sets, session status, and the localized ungrouped label.
+ * @returns rows in render order.
+ */
+export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
+  const pinned = new Set<SessionId>(input.pinnedSessionIds)
+  const rows: RecentRow[] = []
+  for (const [id, row] of visibleRowsById(input)) {
+    if (pinned.has(id)) continue
+    rows.push(row)
   }
   // Still-working conversations lead the section regardless of when their log
   // was last written: a session that has been running for a long stretch
