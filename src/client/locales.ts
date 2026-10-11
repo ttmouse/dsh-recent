@@ -25,6 +25,8 @@ export type RecentKey =
   | 'menu.archiveSession'
   | 'workspace.ungrouped'
   | 'status.running'
+  | 'status.completed'
+  | 'status.idle'
   | 'status.waitingApproval'
   | 'status.planReview'
   | 'status.waitingAnswer'
@@ -76,6 +78,8 @@ export const zh: Record<RecentKey, string> = {
   'menu.archiveSession': '归档会话',
   'workspace.ungrouped': '未分组',
   'status.running': '进行中',
+  'status.completed': '已完成',
+  'status.idle': '空闲',
   'status.waitingApproval': '等待审批',
   'status.planReview': '计划待审',
   'status.waitingAnswer': '等待回答',
@@ -117,6 +121,8 @@ export const en: Record<RecentKey, string> = {
   'menu.archiveSession': 'Archive session',
   'workspace.ungrouped': 'Ungrouped',
   'status.running': 'Running',
+  'status.completed': 'Completed',
+  'status.idle': 'Idle',
   'status.waitingApproval': 'Waiting for approval',
   'status.planReview': 'Plan awaiting review',
   'status.waitingAnswer': 'Waiting for answer',

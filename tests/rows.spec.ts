@@ -200,6 +200,43 @@ describe('deriveRecentRows', () => {
     })
     expect(rows[0]?.pending).toBe('plan-review')
   })
+
+  it('carries the shell\'s unread-completion reminder, and only for a session that stopped', () => {
+    // The green dot is the shell's own `completionUnread`: it appears when a
+    // session stops running while this user is elsewhere and survives until the
+    // session is opened. A row that reads the fact from the status snapshot
+    // rather than from the log keeps the dot in step with the shell's rows.
+    const list = listState([
+      summary('finished-elsewhere', { updatedAt: 30 }),
+      summary('finished-and-opened', { updatedAt: 20 }),
+      summary('still-running', { updatedAt: 10, running: true }),
+      summary('never-ran', { updatedAt: 5 }),
+    ])
+    const rows = deriveRecentRows({
+      ...base,
+      list,
+      status: statusOf({
+        'finished-elsewhere': { running: false, completionUnread: true },
+        'finished-and-opened': { running: false, completionUnread: false },
+        'still-running': { running: true, completionUnread: false },
+        'never-ran': { running: false },
+      }),
+    })
+    // Running rows lead the section, so the dot's row sits below them.
+    expect(rows.map(row => [row.id, row.running, row.completed])).toEqual([
+      ['still-running', true, false],
+      ['finished-elsewhere', false, true],
+      ['finished-and-opened', false, false],
+      ['never-ran', false, false],
+    ])
+  })
+
+  it('reports no unread completion for a session the status snapshot does not list', () => {
+    // The snapshot only holds sessions with something to say. A row outside it
+    // has not stopped behind this user's back, so it must not claim the dot.
+    const rows = deriveRecentRows({ ...base, list: listState([summary('quiet', { updatedAt: 1 })]) })
+    expect(rows[0]?.completed).toBe(false)
+  })
 })
 
 describe('derivePinnedRows', () => {

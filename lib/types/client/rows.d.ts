@@ -10,6 +10,16 @@
  * title, age (or the pending-interaction label that replaces it), live state,
  * and pin membership — so a 最近 row and a workspace row describe the same
  * session with the same elements, down to the hover card.
+ *
+ * The shell's pin puts a session first *inside its own workspace group*, which
+ * says nothing to a column read across projects: the conversations an operator
+ * marked keep getting buried under whatever was written to last. {@link
+ * derivePinnedRows} is the answer for that — one aggregation over every
+ * workspace's pinned sessions, in the order the Host recorded the pins. The
+ * timeline then leaves those sessions out ({@link deriveRecentRows}): the
+ * column's scroll carries one list of history, so a session an operator pinned
+ * appears once, in the 置顶 area, and its pin is the reason it is not where it
+ * would have sorted by time.
  */
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client';
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client';
@@ -60,6 +70,13 @@ export interface RecentRow {
     workspace: string;
     updatedAt: number;
     running: boolean;
+    /**
+     * Finished running while this user was elsewhere and not yet opened, as the
+     * row's green reminder dot. The shell keeps the same fact per Session
+     * (`completionUnread`) and drops it the moment the Session becomes the main
+     * view, so the mark means "this one stopped and you have not looked yet".
+     */
+    completed: boolean;
     /** Pending interaction awaiting this user, as the row's amber dot and trailing label. */
     pending: RecentPending | undefined;
     /** Session is the current selection. */
@@ -83,8 +100,25 @@ export interface RecentRowsInput {
     ungroupedLabel: string;
 }
 /**
- * Derive the 最近 rows: every session that holds history, across all
- * workspaces. Still-running sessions lead, then idle ones newest first. The list is complete — the section decides how much
+ * Derive the 置顶 area: every session the operator pinned, pulled out of the
+ * timeline and aggregated across every workspace — which is what the pin means
+ * here. The shell leads each *workspace group* with its pinned sessions, so a
+ * pinned conversation of one project still sat below another project's fresh
+ * history in a cross-project column; this area is the single place that answers
+ * "what did I mark to come back to". The order is the Host's own pin order
+ * (most recently pinned first), not the history order: the area is a list of
+ * decisions, and the newest decision leads. The rows are complete and never
+ * windowed — the operator pinned these on purpose, so none of them may sit
+ * behind a scroll page.
+ * @param input - the same derivation input {@link deriveRecentRows} reads.
+ * @returns pinned rows in pin order.
+ */
+export declare function derivePinnedRows(input: RecentRowsInput): RecentRow[];
+/**
+ * Derive the 最近 timeline: every session that holds history and is *not*
+ * pinned — the pinned ones live in the 置顶 area above instead, so a session
+ * never appears twice in the column. Still-running sessions lead, then idle
+ * ones newest first. The list is complete — the section decides how much
  * of it to render at once, so scrolling can reach older sessions without the
  * derivation having thrown them away.
  * @param input - list, workspace registry, archive and pin sets, session status, and the localized ungrouped label.

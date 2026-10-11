@@ -80,6 +80,13 @@ export interface RecentRow {
   workspace: string
   updatedAt: number
   running: boolean
+  /**
+   * Finished running while this user was elsewhere and not yet opened, as the
+   * row's green reminder dot. The shell keeps the same fact per Session
+   * (`completionUnread`) and drops it the moment the Session becomes the main
+   * view, so the mark means "this one stopped and you have not looked yet".
+   */
+  completed: boolean
   /** Pending interaction awaiting this user, as the row's amber dot and trailing label. */
   pending: RecentPending | undefined
   /** Session is the current selection. */
@@ -154,6 +161,7 @@ function visibleRowsById(input: RecentRowsInput): Map<SessionId, RecentRow> {
       workspace: workspaceOf.get(session.id) ?? pathLabel(session.cwd) ?? input.ungroupedLabel,
       updatedAt: session.updatedAt,
       running: live?.running ?? session.running,
+      completed: live?.completionUnread === true,
       pending: marksWaiting(live?.pendingInteraction?.kind),
       current: session.id === current,
       pinned: pinned.has(session.id),

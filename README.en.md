@@ -60,8 +60,8 @@ the column carries from the project tree into history.
   would step the title sideways and no dropped transition could undo it. Painting
   the gutter into the layer is what lets the spacing and the stillness both hold.
 - **Hover card** — the shell's session card, element for element: full title,
-  age, and the live-state line (running / waiting for approval / plan review /
-  answer); clicking the card copies the title. One line is added: folder icon +
+  age, and the live-state line (running / completed / idle / waiting for
+  approval / plan review / answer); clicking the card copies the title. One line is added: folder icon +
   project name, on the line the shell's card reserves for extra content (its
   `sidebar.session.row.hover` seat) so the live state stays the trailing line —
   a flat cross-project list has no other way to say which project a session
@@ -73,8 +73,13 @@ the column carries from the project tree into history.
   sessions are hidden, subagent sessions belong to their parent's catalog, and
   blank provisional sessions never appear (they hold no history).
 - **Live state** — a yellow dot while a session waits for you (approval,
-  question, plan review), a pulse while it runs, and the row of the current
-  session highlighted.
+  question, plan review), a pulse while it runs, a **green dot when a run
+  finished while you were elsewhere and you have not opened it yet** (the
+  shell's own `completionUnread`, cleared by opening the session), and the row
+  of the current session highlighted. The precedence is the shell's: waiting >
+  running > completed; every other (idle) row leaves the leading cell empty, so
+  the shell's own `sidebar.session.row.leading` seat (the scheduled-task clock)
+  keeps that spot.
 - **Workspace folding** — the workspace list shows five folders by default behind
   a `Show N more workspaces` row in the shell's own style; the recent list does
   not fold. The five are the ones with the newest history: every group is ranked

@@ -51,6 +51,7 @@ import {
   IconEllipsisOutlineRegular, IconFolderCloseRegular, IconPinFillRegular, IconPinOutlineRegular,
   IconSlidersTwoOutlineRegular, Menu, Modal, StateDot, Tooltip, relativeTime,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentPending, RecentRow } from './rows.ts'
@@ -221,27 +222,47 @@ const PENDING: Record<RecentPending, {
 }
 
 /**
- * Live state of one row. The unified status snapshot is the same source the
- * workspace tree's rows read, so the two surfaces show the same dot.
+ * Live state of one row, in the shell's own precedence: the interaction that
+ * waits on this user outranks live activity, which outranks the
+ * finished-but-unread reminder. The unified status snapshot is the same source
+ * the workspace tree's rows read, so the two surfaces show the same dot for the
+ * same Session.
+ *
+ * `idle` is a state and not the absence of one: the shell paints the neutral
+ * ring for it, so a row that says nothing would be the only one in the column
+ * whose leading cell is empty. It is returned here and dropped at the render
+ * site, which is the one place that knows whether the cell has another owner.
  * @param row - the derived row.
- * @returns the dot state, or undefined when the session is idle.
+ * @returns the dot state.
  */
-function rowState(row: RecentRow): 'ongoing' | 'warning' | undefined {
+export function rowState(row: RecentRow): StateDotState {
   if (row.pending !== undefined) return 'warning'
-  return row.running ? 'ongoing' : undefined
+  if (row.running) return 'ongoing'
+  if (row.completed) return 'done'
+  return 'idle'
 }
 
 /**
  * The live-state line one row and its card carry: the interaction that waits on
- * this user, or the running state. The shell's rows say the same thing in the
- * same order.
+ * this user, live activity, the unread completion reminder, or rest. The
+ * shell's card says the same thing in the same order, and it names rest
+ * explicitly — so this returns a label for every state.
+ *
+ * The row and the card disagree about rest on purpose, and the shell is the
+ * reason: a row whose leading cell says nothing is a row the shell has handed
+ * to its own `sidebar.session.row.leading` seat (the scheduled-task clock), so
+ * a neutral ring painted there would sit on top of whatever that seat renders.
+ * The row therefore gates on {@link rowState}, while the card — which has the
+ * whole line to itself — names rest the way the shell's card does.
  * @param row - the derived row.
  * @param t - locale seat.
- * @returns the label, or undefined when the session is idle.
+ * @returns the label for this row's state.
  */
-function statusLabel(row: RecentRow, t: RecentTranslate): string | undefined {
+export function statusLabel(row: RecentRow, t: RecentTranslate): string {
   if (row.pending !== undefined) return t(PENDING[row.pending].label)
-  return row.running ? t('status.running') : undefined
+  if (row.running) return t('status.running')
+  if (row.completed) return t('status.completed')
+  return t('status.idle')
 }
 
 /**
@@ -277,12 +298,13 @@ function RecentRowCard({ row, t, now, stale }: {
         <IconFolderCloseRegular className={css.cardFolder} size={14} />
         <span className={css.cardWorkspaceName}>{row.workspace}</span>
       </div>
-      {state !== undefined && label !== undefined && (
-        <div className={css.cardStatus}>
-          <StateDot state={state} />
-          <span>{label}</span>
-        </div>
-      )}
+      {/* The card always carries a status line, rest included: the shell's own
+          card does, and "空闲" is a fact worth stating where the row's cell is
+          silent. */}
+      <div className={css.cardStatus}>
+        <StateDot state={state} />
+        <span>{label}</span>
+      </div>
     </div>
   )
 }
@@ -391,7 +413,11 @@ function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWo
   inPinnedArea?: boolean
 }): ReactNode {
   const state = rowState(row)
-  const label = statusLabel(row, t)
+  // Rest leaves the cell empty, exactly as the shell's own rows do: there the
+  // empty cell is what hands the seat to the scheduled-task clock, and a ring
+  // painted over that mark would be this list contradicting the tree above it.
+  const showStatus = state !== 'idle'
+  const label = showStatus ? statusLabel(row, t) : undefined
   const [menuOpen, setMenuOpen] = useState(false)
   // The row's interactions — the actions that appear in place of the age, and
   // the box they paint in — are the pointer's, exactly as the shell's own rows
@@ -445,7 +471,7 @@ function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWo
             }}
           >
             <span className={css.slot}>
-              {state !== undefined && <StateDot state={state} />}
+              {showStatus && <StateDot state={state} />}
               {label !== undefined && <span className={css.visuallyHidden}>{label}</span>}
             </span>
             <span className={css.title}>{row.title}</span>

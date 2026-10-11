@@ -60,6 +60,21 @@ const TRAILING = '.rowTrailing'
 /** The fill's own layer — the only thing about a row a hover is allowed to change. */
 const LAYER = '.row::before'
 
+describe('recent row status', () => {
+  it('matches shell precedence and leaves idle rows to the leading-slot owner', () => {
+    const state = tsx.slice(tsx.indexOf('export function rowState'), tsx.indexOf('export function statusLabel'))
+    expect(state.indexOf("return 'warning'")).toBeLessThan(state.indexOf("return 'ongoing'"))
+    expect(state.indexOf("return 'ongoing'")).toBeLessThan(state.indexOf("return 'done'"))
+    expect(state).toMatch(/if \(row\.completed\) return 'done'/)
+    expect(state).toMatch(/return 'idle'/)
+    expect(tsx).toMatch(/const showStatus = state !== 'idle'/)
+    expect(tsx).toMatch(/\{showStatus && <StateDot state=\{state\} \/>\}/)
+    // The card owns its status line, so it can name idle even when the row's
+    // leading cell is left for the shell's scheduled-task marker.
+    expect(tsx).toMatch(/<div className=\{css\.cardStatus\}>\s*<StateDot state=\{state\} \/>/)
+  })
+})
+
 describe('recent row hover geometry', () => {
   it('draws the fill on a layer inset 4px at each inline end', () => {
     const layer = ruleBody(LAYER)

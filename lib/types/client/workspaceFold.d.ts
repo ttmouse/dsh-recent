@@ -120,6 +120,18 @@ export declare function groupSections(container: ParentNode): HTMLElement[];
  * @returns the container element, or undefined before the browser mounts.
  */
 export declare function workspaceListContainer(root: ParentNode): HTMLElement | undefined;
+/**
+ * Resolve the workspace section's own root: the element that holds the section
+ * header and the list area as siblings. The 置顶 block portals in front of the
+ * header — above the 工作区 label, so it reads as a standing area of the
+ * sidebar and not as the tree's first item — and this is the only place that
+ * position exists. Resolved through the header (a stable class fragment)
+ * rather than through a rendered group, so it also answers while the list is
+ * empty or the shell shows a flat rendering.
+ * @param root - document subtree to search (the sidebar column, or document).
+ * @returns the section root, or undefined before the browser mounts.
+ */
+export declare function workspaceSectionRoot(root: ParentNode): HTMLElement | undefined;
 /** Group key of the shell's trailing bucket: every Session no Workspace claims. */
 export declare const UNGROUPED_KEY = "";
 /**
