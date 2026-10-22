@@ -16,12 +16,11 @@ describe('recent locales', () => {
     expect(zh['actions.session.aria']).toContain('{name}')
     expect(zh['archive.confirm.desc']).toContain('{title}')
     expect(zh['time.minutes']).toContain('{n}')
-    expect(zh['time.ago']).toContain('{t}')
   })
 
   it('speaks the shell\'s words for the row states it copies', () => {
-    // The rows and the card read as the workspace tree's do, so these are the
-    // shell's own strings, not a second translation of the same states.
+    // The rows read as the workspace tree's do, so these are the shell's own
+    // strings, not a second translation of the same states.
     expect(zh['status.running']).toBe('进行中')
     expect(zh['status.compact.approval']).toBe('待审批')
     expect(zh['status.compact.planReview']).toBe('计划待审')

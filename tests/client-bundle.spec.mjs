@@ -50,9 +50,7 @@ describe.skipIf(!built)('built client bundle', () => {
    * A primitive the runtime does not export compiles to `undefined`, and React
    * answers the first render of that element with error #130 — which the
    * sidebar slot reports as a crashed entry, taking the whole section down. The
-   * hover card is the only surface whose imports render after a pointer dwell,
-   * so a renamed import there ships green and breaks the section on first
-   * hover; the bundle must name only what the installed primitives export.
+   * bundle must name only what the installed primitives export.
    */
   it('references only primitives the runtime exports', () => {
     const binding = source.match(/let (\w+) = require\("@deepseek-ai\/dsh-client-ui-primitives"\)/)?.[1]

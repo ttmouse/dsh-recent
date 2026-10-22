@@ -26,8 +26,9 @@
  * A row is the shell's own session row, element for element: the 16px leading
  * cell holding the live-state dot, the title, the trailing age (or the compact
  * label of the interaction that waits), the resting pin marker, and — on hover,
- * where the age and the marker give way to it — the row's actions. The hover
- * card is the shell's session card: full title, age, and the live-state line.
+ * where the age and the marker give way to it — the row's actions. The row
+ * carries no hover card of its own: hovering a row shows the highlight and
+ * swaps the trailing cell, and nothing floats above the list.
  * The two lists read as one column because they are the same rows: same
  * metrics, same colors, same elements, in every state.
  *
@@ -47,7 +48,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode, RefObject } from 'react'
 import {
-  Button, HoverCard, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconChevronRightOutlineRegular,
+  Button, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconChevronRightOutlineRegular,
   IconEditOutlineRegular, IconEllipsisOutlineRegular, IconFolderCloseRegular, IconPinFillRegular,
   IconPinOutlineRegular, IconSlidersTwoOutlineRegular, Menu, Modal, StateDot, Tooltip, relativeTime,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -159,22 +160,6 @@ function useWorkspaceSectionFront(block: RefObject<HTMLElement | null>): HTMLEle
   return root
 }
 
-/**
- * Hover dwell before the row's card shows: none. The primitive's 500ms default
- * (and the 150ms beat this section first traded down to) still reads as lag on
- * a jump list this dense — the pointer is already on the row the card body
- * describes, so there is nothing to wait for. The card is the shell's session
- * card drawn the shell's way; only this beat is shorter, and the workspace
- * tree's own 800ms dwell is the shell's choice for its rows rather than a
- * property of the card.
- *
- * Sweeps across the list stay quiet without a dwell, because a card the pointer
- * has left is hidden the moment another row takes the hover (see
- * {@link RecentRowCard}'s stale marker): crossing the list shows one card that
- * follows the pointer, never a stack of panels left behind on the way.
- */
-const CARD_DWELL_MS = 0
-
 /** The component's locale seat, shared with the row-rendering helpers. */
 type RecentTranslate = TranslateNS<typeof NS>
 
@@ -199,17 +184,8 @@ function timeLabel(t: RecentTranslate, updatedAt: number, now: number): string {
 }
 
 /**
- * The card's age line: distances wrap in the ago template and the now bucket
- * stays bare (no "now ago"), which is the shell's own hover-card wording.
- */
-function hoverTimeLabel(t: RecentTranslate, updatedAt: number, now: number): string {
-  const { unit, n } = relativeTime(updatedAt, now)
-  return unit === 'now' ? t('time.now') : t('time.ago', { t: t(`time.${unit}`, { n }) })
-}
-
-/**
- * The two labels one waiting interaction carries: the state line the row and
- * its card show, and the compact label that replaces the age while it waits —
+ * The two labels one waiting interaction carries: the state line the row
+ * shows, and the compact label that replaces the age while it waits —
  * the shell's own pair of words for each of the three kinds its rows mark.
  */
 const PENDING: Record<RecentPending, {
@@ -243,17 +219,15 @@ export function rowState(row: RecentRow): StateDotState {
 }
 
 /**
- * The live-state line one row and its card carry: the interaction that waits on
- * this user, live activity, the unread completion reminder, or rest. The
- * shell's card says the same thing in the same order, and it names rest
- * explicitly — so this returns a label for every state.
+ * The live-state line one row carries: the interaction that waits on this
+ * user, live activity, the unread completion reminder, or rest. The shell says
+ * the same thing in the same order, and it names rest explicitly — so this
+ * returns a label for every state.
  *
- * The row and the card disagree about rest on purpose, and the shell is the
- * reason: a row whose leading cell says nothing is a row the shell has handed
- * to its own `sidebar.session.row.leading` seat (the scheduled-task clock), so
- * a neutral ring painted there would sit on top of whatever that seat renders.
- * The row therefore gates on {@link rowState}, while the card — which has the
- * whole line to itself — names rest the way the shell's card does.
+ * The row gates on {@link rowState} rather than on this label: a row whose
+ * leading cell says nothing is a row the shell has handed to its own
+ * `sidebar.session.row.leading` seat (the scheduled-task clock), so a neutral
+ * ring painted there would sit on top of whatever that seat renders.
  * @param row - the derived row.
  * @param t - locale seat.
  * @returns the label for this row's state.
@@ -263,50 +237,6 @@ export function statusLabel(row: RecentRow, t: RecentTranslate): string {
   if (row.running) return t('status.running')
   if (row.completed) return t('status.completed')
   return t('status.idle')
-}
-
-/**
- * The row's hover-card body: the shell's own session-card pattern (full title,
- * age, one live-state line when the session runs or waits) plus the one fact a
- * flat cross-project list has to carry — the workspace the session belongs to,
- * on the line the shell's card reserves for extra sections (its
- * `sidebar.session.row.hover` seat), so the live state stays the trailing line.
- *
- * `stale` marks the body of a card the pointer has already left for another
- * row. The primitive keeps that card mounted for its own pointer grace, so the
- * stylesheet hides the whole card on this marker: a sweep down the list swaps
- * one visible panel per row instead of stacking every panel it crossed.
- * @param props.row - the derived row this card describes.
- * @param props.t - locale seat.
- * @param props.now - current epoch ms for the age label.
- * @param props.stale - whether another row currently owns the hover.
- * @returns the card body.
- */
-function RecentRowCard({ row, t, now, stale }: {
-  row: RecentRow
-  t: RecentTranslate
-  now: number
-  stale: boolean
-}): ReactNode {
-  const state = rowState(row)
-  const label = statusLabel(row, t)
-  return (
-    <div className={css.card} data-recent-stale={stale ? '' : undefined}>
-      <div className={css.cardTitle}>{row.title}</div>
-      <div className={css.cardTime}>{hoverTimeLabel(t, row.updatedAt, now)}</div>
-      <div className={css.cardWorkspace}>
-        <IconFolderCloseRegular className={css.cardFolder} size={14} />
-        <span className={css.cardWorkspaceName}>{row.workspace}</span>
-      </div>
-      {/* The card always carries a status line, rest included: the shell's own
-          card does, and "空闲" is a fact worth stating where the row's cell is
-          silent. */}
-      <div className={css.cardStatus}>
-        <StateDot state={state} />
-        <span>{label}</span>
-      </div>
-    </div>
-  )
 }
 
 /**
@@ -372,27 +302,18 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
  * the age's place in the markup, rather than sitting under it in the document
  * behind a `display` rule: the controls the row offers and the box it paints
  * them in are the pointer's, so a sweep down the list mounts one row's actions
- * and unmounts the last one's instead of leaving them all in the column. The
- * workspace/age card rides on hover, and the card clicks through to copying the
- * title, the same affordance the workspace tree's session card gives.
+ * and unmounts the last one's instead of leaving them all in the column.
  *
- * The row reports its own hover up to the section ({@link onHover}), which is
- * what lets a card the pointer has left be hidden while the primitive still
- * holds it: the section knows which row owns the hover, the card body only
- * needs to know whether it is that row. Only taking the hover is reported —
- * leaving is not news, because a card the pointer abandoned has to stay hidden
- * until it unmounts, not become the one visible card again.
+ * The row floats nothing: hovering it shows the highlight and swaps the
+ * trailing cell, and no card appears above the list. The full title stays
+ * reachable without one — the row's accessible name carries it.
  *
- * The card is suppressed while the row's menu is open, so it never covers the
- * list the menu opened over — the shell's rows disable theirs the same way.
  * @param props.row - the derived row.
  * @param props.now - current epoch ms for the age label.
  * @param props.t - locale seat.
  * @param props.actions - the session actions this row performs.
  * @param props.onArchive - archive this row, raising the confirmation when the Host refuses.
  * @param props.onRename - open this row's rename dialog, seeded with its current title.
- * @param props.stale - whether another row currently owns the hover.
- * @param props.onHover - announce that this row took the hover.
  * @param props.showWorkspace - whether the row carries the project-name line.
  * @param props.separatesGroups - whether this row opens the idle group right
  *   after the running one, so its `li` carries the gap between the two states.
@@ -401,15 +322,13 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
  *   timeline's running/idle gap is a fact about its neighbours.
  * @returns the row element.
  */
-function RecentRowItem({ row, now, t, actions, onArchive, onRename, stale, onHover, showWorkspace, separatesGroups, inPinnedArea }: {
+function RecentRowItem({ row, now, t, actions, onArchive, onRename, showWorkspace, separatesGroups, inPinnedArea }: {
   row: RecentRow
   now: number
   t: RecentTranslate
   actions: RecentActions
   onArchive: (row: RecentRow) => void
   onRename: (row: RecentRow) => void
-  stale: boolean
-  onHover: () => void
   showWorkspace: boolean
   separatesGroups: boolean
   inPinnedArea?: boolean
@@ -442,129 +361,119 @@ function RecentRowItem({ row, now, t, actions, onArchive, onRename, stale, onHov
     .filter(part => part !== '').join(' ')
   const pinLabel = row.pinned ? t('actions.unpin') : t('actions.pin')
   return (
-    <li onPointerEnter={onHover} className={separatesGroups ? css.groupGap : undefined}>
-      <HoverCard
-        anchor={
-          <div
-            className={rowClass}
-            role="treeitem"
-            tabIndex={0}
-            data-workspace={showWorkspace ? '' : undefined}
-            data-row-key={`session:${row.id}`}
-            aria-label={t('row.open', { name: row.title })}
-            aria-selected={row.current}
-            onClick={() => { actions.open(row.id) }}
-            onPointerEnter={() => { setHovered(true) }}
-            onPointerLeave={() => { setHovered(false) }}
-            draggable
-            onDragStart={(event) => {
-              // Same contract as ui-workspace's SessionNodeItem: a native drag
-              // source whose text/plain payload is the bare session id, so
-              // dsh-drag (and anything reading the official rows' payload)
-              // picks this row up without knowing this list exists. `move`
-              // matches the official rows; the drop side widens to copyMove.
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData('text/plain', row.id)
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return
-              event.preventDefault()
-              actions.open(row.id)
-            }}
-          >
-            <span className={css.slot}>
-              {showStatus && <StateDot state={state} />}
-              {label !== undefined && <span className={css.visuallyHidden}>{label}</span>}
+    <li className={separatesGroups ? css.groupGap : undefined}>
+      <div
+        className={rowClass}
+        role="treeitem"
+        tabIndex={0}
+        data-workspace={showWorkspace ? '' : undefined}
+        data-row-key={`session:${row.id}`}
+        aria-label={t('row.open', { name: row.title })}
+        aria-selected={row.current}
+        onClick={() => { actions.open(row.id) }}
+        onPointerEnter={() => { setHovered(true) }}
+        onPointerLeave={() => { setHovered(false) }}
+        draggable
+        onDragStart={(event) => {
+          // Same contract as ui-workspace's SessionNodeItem: a native drag
+          // source whose text/plain payload is the bare session id, so
+          // dsh-drag (and anything reading the official rows' payload)
+          // picks this row up without knowing this list exists. `move`
+          // matches the official rows; the drop side widens to copyMove.
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('text/plain', row.id)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          actions.open(row.id)
+        }}
+      >
+        <span className={css.slot}>
+          {showStatus && <StateDot state={state} />}
+          {label !== undefined && <span className={css.visuallyHidden}>{label}</span>}
+        </span>
+        <span className={css.title}>{row.title}</span>
+        {/* The trailing cell is one fixed box in every state: it holds the
+            age, the pin marker the age makes room for, or the row's
+            actions, and none of the three is allowed to change its width
+            — a cell that appears or resizes on hover pulls the title
+            sideways under the cursor. The controls on the right side of
+            that swap are real buttons, so the swap itself lives in the
+            markup rather than in CSS: the actions mount with the hover,
+            and nothing sits in the document behind a `display` rule for a
+            keyboard to reach. */}
+        <span className={css.rowTrailing}>
+          {!active && (
+            <span className={css.time} aria-hidden={row.pending === undefined ? undefined : true}>
+              {row.pending === undefined ? timeLabel(t, row.updatedAt, now) : t(PENDING[row.pending].compact)}
             </span>
-            <span className={css.title}>{row.title}</span>
-            {/* The trailing cell is one fixed box in every state: it holds the
-                age, the pin marker the age makes room for, or the row's
-                actions, and none of the three is allowed to change its width
-                — a cell that appears or resizes on hover pulls the title
-                sideways under the cursor. The controls on the right side of
-                that swap are real buttons, so the swap itself lives in the
-                markup rather than in CSS: the actions mount with the hover,
-                and nothing sits in the document behind a `display` rule for a
-                keyboard to reach. */}
-            <span className={css.rowTrailing}>
-              {!active && (
-                <span className={css.time} aria-hidden={row.pending === undefined ? undefined : true}>
-                  {row.pending === undefined ? timeLabel(t, row.updatedAt, now) : t(PENDING[row.pending].compact)}
-                </span>
-              )}
-              {!active && row.pinned && inPinnedArea !== true && (
-                <span className={css.pinIndicator} role="img" aria-label={t('row.pinned')} title={t('row.pinned')}>
-                  <IconPinFillRegular size={14} />
-                </span>
-              )}
-              {active && (
-                <span className={css.rowActions} onClick={(event) => { event.stopPropagation() }}>
-                  <Menu
-                    open={menuOpen}
-                    onClose={() => { setMenuOpen(false) }}
-                    portal
-                    closeOnPointerLeave
-                    anchor={
-                      <button
-                        type="button"
-                        className={css.iconButton}
-                        aria-label={t('actions.session.aria', { name: row.title })}
-                        onClick={() => { setMenuOpen(open => !open) }}
-                      >
-                        <IconEllipsisOutlineRegular />
-                      </button>
-                    }
-                    items={[
-                      {
-                        id: 'pin',
-                        label: t(row.pinned ? 'menu.unpinSession' : 'menu.pinSession'),
-                        icon: row.pinned ? <IconPinFillRegular /> : <IconPinOutlineRegular />,
-                      },
-                      { id: 'rename', label: t('menu.renameSession'), icon: <IconEditOutlineRegular size={14} /> },
-                      { id: 'fork', label: t('menu.fork'), icon: <IconBranchOutlineRegular /> },
-                      { id: 'archive', label: t('menu.archiveSession'), icon: <IconArchiveOutlineRegular size={14} /> },
-                    ]}
-                    onSelect={(id) => {
-                      setMenuOpen(false)
-                      if (id === 'pin') (row.pinned ? actions.unpin : actions.pin)(row.id)
-                      else if (id === 'rename') onRename(row)
-                      else if (id === 'fork') actions.fork(row.id)
-                      else onArchive(row)
-                    }}
-                  />
-                  <Tooltip label={t('actions.archive')} side="bottom" align="end" delayMs={500}>
-                    <button
-                      type="button"
-                      className={css.iconButton}
-                      aria-label={t('actions.archive')}
-                      onClick={() => { onArchive(row) }}
-                    >
-                      <IconArchiveOutlineRegular size={14} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={pinLabel} side="bottom" align="end" delayMs={500}>
-                    <button
-                      type="button"
-                      className={css.iconButton}
-                      aria-label={pinLabel}
-                      onClick={() => { (row.pinned ? actions.unpin : actions.pin)(row.id) }}
-                    >
-                      {row.pinned ? <IconPinFillRegular size={14} /> : <IconPinOutlineRegular size={14} />}
-                    </button>
-                  </Tooltip>
-                </span>
-              )}
+          )}
+          {!active && row.pinned && inPinnedArea !== true && (
+            <span className={css.pinIndicator} role="img" aria-label={t('row.pinned')} title={t('row.pinned')}>
+              <IconPinFillRegular size={14} />
             </span>
-            {showWorkspace && <span className={css.workspace}>{row.workspace}</span>}
-          </div>
-        }
-        content={<RecentRowCard row={row} t={t} now={now} stale={stale} />}
-        copyText={row.title}
-        copyLabel={t('copy')}
-        copiedLabel={t('copied')}
-        openDelayMs={CARD_DWELL_MS}
-        disabled={menuOpen}
-      />
+          )}
+          {active && (
+            <span className={css.rowActions} onClick={(event) => { event.stopPropagation() }}>
+              <Menu
+                open={menuOpen}
+                onClose={() => { setMenuOpen(false) }}
+                portal
+                closeOnPointerLeave
+                anchor={
+                  <button
+                    type="button"
+                    className={css.iconButton}
+                    aria-label={t('actions.session.aria', { name: row.title })}
+                    onClick={() => { setMenuOpen(open => !open) }}
+                  >
+                    <IconEllipsisOutlineRegular />
+                  </button>
+                }
+                items={[
+                  {
+                    id: 'pin',
+                    label: t(row.pinned ? 'menu.unpinSession' : 'menu.pinSession'),
+                    icon: row.pinned ? <IconPinFillRegular /> : <IconPinOutlineRegular />,
+                  },
+                  { id: 'rename', label: t('menu.renameSession'), icon: <IconEditOutlineRegular size={14} /> },
+                  { id: 'fork', label: t('menu.fork'), icon: <IconBranchOutlineRegular /> },
+                  { id: 'archive', label: t('menu.archiveSession'), icon: <IconArchiveOutlineRegular size={14} /> },
+                ]}
+                onSelect={(id) => {
+                  setMenuOpen(false)
+                  if (id === 'pin') (row.pinned ? actions.unpin : actions.pin)(row.id)
+                  else if (id === 'rename') onRename(row)
+                  else if (id === 'fork') actions.fork(row.id)
+                  else onArchive(row)
+                }}
+              />
+              <Tooltip label={t('actions.archive')} side="bottom" align="end" delayMs={500}>
+                <button
+                  type="button"
+                  className={css.iconButton}
+                  aria-label={t('actions.archive')}
+                  onClick={() => { onArchive(row) }}
+                >
+                  <IconArchiveOutlineRegular size={14} />
+                </button>
+              </Tooltip>
+              <Tooltip label={pinLabel} side="bottom" align="end" delayMs={500}>
+                <button
+                  type="button"
+                  className={css.iconButton}
+                  aria-label={pinLabel}
+                  onClick={() => { (row.pinned ? actions.unpin : actions.pin)(row.id) }}
+                >
+                  {row.pinned ? <IconPinFillRegular size={14} /> : <IconPinOutlineRegular size={14} />}
+                </button>
+              </Tooltip>
+            </span>
+          )}
+        </span>
+        {showWorkspace && <span className={css.workspace}>{row.workspace}</span>}
+      </div>
     </li>
   )
 }
@@ -727,12 +636,6 @@ export function RecentSessions(
   const [workspaceExpanded, setWorkspaceExpanded] = useState(() => loadWorkspaceExpanded())
   useEffect(() => { saveWorkspaceExpanded(workspaceExpanded) }, [workspaceExpanded])
   const [workspaceCollapsed, setWorkspaceCollapsed] = useState(false)
-  // The row that owns the hover, and with it the one card allowed to paint.
-  // Only ever moved forward, never cleared on the way out of the list: a card
-  // the pointer abandoned mid-move has to stay hidden while the primitive
-  // finishes its own pointer grace, rather than surface again the moment the
-  // pointer leaves the column.
-  const [hoveredID, setHoveredID] = useState<SessionId | undefined>(undefined)
   // The Session the Host refused to archive, waiting on the stop-and-archive
   // confirmation. One at a time: the dialog owns the screen while it is up.
   const [archiveRequest, setArchiveRequest] = useState<{ id: SessionId; title: string } | undefined>(undefined)
@@ -897,10 +800,6 @@ export function RecentSessions(
             actions={actions}
             onArchive={archiveRow}
             onRename={renameRow}
-            stale={hoveredID !== undefined && hoveredID !== row.id}
-            onHover={() => {
-              setHoveredID(current => current === row.id ? current : row.id)
-            }}
             showWorkspace={showWorkspace}
             separatesGroups={false}
             inPinnedArea
@@ -944,10 +843,6 @@ export function RecentSessions(
             actions={actions}
             onArchive={archiveRow}
             onRename={renameRow}
-            stale={hoveredID !== undefined && hoveredID !== row.id}
-            onHover={() => {
-              setHoveredID(current => current === row.id ? current : row.id)
-            }}
             showWorkspace={showWorkspace}
             separatesGroups={index > 0 && visibleRows[index - 1]?.running === true && !row.running}
           />

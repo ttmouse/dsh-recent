@@ -46,7 +46,6 @@ export type RecentKey =
   | 'time.days'
   | 'time.months'
   | 'time.years'
-  | 'time.ago'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -102,7 +101,6 @@ export const zh: Record<RecentKey, string> = {
   'time.days': '{n}天',
   'time.months': '{n}个月',
   'time.years': '{n}年',
-  'time.ago': '{t}前',
 }
 
 /** English dictionary, checked complete against the zh key set. */
@@ -148,5 +146,4 @@ export const en: Record<RecentKey, string> = {
   'time.days': '{n}d',
   'time.months': '{n}mo',
   'time.years': '{n}y',
-  'time.ago': '{t} ago',
 }

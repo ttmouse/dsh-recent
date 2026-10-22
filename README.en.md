@@ -22,11 +22,10 @@ that waits), pin marker — and hovering it swaps the age and the marker for the
 row's actions (`…` menu / archive / pin) without moving the row: the pointer
 changes what the row shows (its fill, and the contents of a fixed-width trailing
 cell), never where the row or its title is. The swap lands in one step, because
-the row carries no transition at all, with the same session card floating
-beside it (full title, age, live state) plus one line the flat cross-project
-list cannot do without: folder icon + project name. The list does not fold:
-scrolling to the end of what is rendered loads older sessions, so one wheel over
-the column carries from the project tree into history.
+the row carries no transition at all, and nothing floats above the list. The
+list does not fold: scrolling to the end of what is rendered loads older
+sessions, so one wheel over the column carries from the project tree into
+history.
 
 ## Features
 
@@ -54,18 +53,17 @@ the column carries from the project tree into history.
   three occupants, and the row carries no `transition` at all, so both arriving
   and leaving land in one step — nothing slides or hops under the cursor.
 - **The highlight stops short of the edges** — the fill is painted on a layer
-  inset 4px at each end of the row, so the row under the pointer reads as a card
-  with air around it rather than as a full-bleed band. Only that layer is inset,
-  never the row: a row is the layout box of its own text, so insetting the box
-  would step the title sideways and no dropped transition could undo it. Painting
-  the gutter into the layer is what lets the spacing and the stillness both hold.
-- **Hover card** — the shell's session card, element for element: full title,
-  age, and the live-state line (running / completed / idle / waiting for
-  approval / plan review / answer); clicking the card copies the title. One line is added: folder icon +
-  project name, on the line the shell's card reserves for extra content (its
-  `sidebar.session.row.hover` seat) so the live state stays the trailing line —
-  a flat cross-project list has no other way to say which project a session
-  belongs to.
+  inset 4px at each end of the row, so the row under the pointer reads as a
+  block with air around it rather than as a full-bleed band. Only that layer is
+  inset, never the row: a row is the layout box of its own text, so insetting
+  the box would step the title sideways and no dropped transition could undo it.
+  Painting the gutter into the layer is what lets the spacing and the stillness
+  both hold.
+- **Hovering floats nothing** — no card rises above the list. Two things happen
+  on hover: the highlight layer lights up, and the trailing cell swaps the age
+  and the pin marker for that row's action buttons. The full title is still
+  reachable — the row's accessible name is the whole title, so screen readers
+  and keyboards get it — while the visible title keeps its ellipsis.
 - **Archive still asks** — the Host refuses to archive a session that still has
   work; that refusal raises the shell's own `Stop and archive this session?`
   wording, and confirming stops the work first.
@@ -98,10 +96,9 @@ the column carries from the project tree into history.
 - **Native look** — `--dsw-*` semantic tokens plus the shell's own `StateDot`
   and chevron icons, so light/dark and every brand theme follow the shell; the
   fold row matches the shell's own session overflow control exactly.
-- **The hover card is the shell's own primitive** — the section uses
-  `HoverCard` from `@deepseek-ai/dsh-client-ui-primitives` (the workspace tree's
-  session card: same component, same 244px dark card face), and the card copy
-  keeps that primitive's fixed light-on-dark values so it never inverts.
+- **No hover-card primitive** — the card is gone as a whole, so this plugin never
+  touches `HoverCard` from `@deepseek-ai/dsh-client-ui-primitives`; the
+  workspace tree's own session cards are unaffected.
 - **No shell source changes** — the recent section registers into the sidebar's
   long-standing `sidebar.footer.action` list slot and performs its actions
   through the shell's public `uiWorkspace` service; the workspace list offers no
@@ -174,7 +171,7 @@ the committed `lib/` drifts from a fresh build.
   `@deepseek-ai/dsh-client-ui-primitives` (now / Nmin / Nh / Nd / Nmo / Ny),
   refreshed every 30 seconds, so one session reads the same age on both
   surfaces by construction.
-- **Row and card copied from the shell** — every row element follows
+- **Row copied from the shell** — every row element follows
   `ui-workspace`'s session row: the 16×20 state cell, the 14/20 title, the 10/16
   tertiary age, the pin marker, and the three 16px icon buttons the row swaps in
   on hover, with `--dsw-alias-interactive-bg-hover` for both the hovered row and
@@ -182,14 +179,18 @@ the committed `lib/` drifts from a fresh build.
   copied: the shell's row lets it resize with what it holds (which is why a
   hovered shell row pulls its own title sideways), so this section pins it at
   74px and mounts exactly one occupant at a time — age, or pin marker, or the
-  actions. The card keeps the shell session card's elements and values
-  (title / age / status line) and adds exactly one line, the project name, in the
-  place that card reserves for extra content (the shell's
-  `sidebar.session.row.hover` seat): after the age, before the status line, so
-  the live state stays the card's trailing line. The name is the workspace title,
-  falling back to the directory basename and then to `Ungrouped` for a session no
-  workspace claims. The card copies the title on click, the same affordance the
-  shell's card gives.
+  actions. The row no longer carries a card, so these elements sit on the row
+  itself — the shell wraps its session rows in a hover-card slot, and this
+  section's rows need no such layer. The title keeps its ellipsis on hover
+  instead of hard-clipping and marquee-scrolling.
+- **Cross-project ownership moves onto the row** — the shell's session card
+  carries "which project does this session belong to" in the card, on the line
+  the shell reserves for extra content (its `sidebar.session.row.hover` seat).
+  With the card gone, that fact is carried by the `Show project names` view
+  option instead: with it on, every row gains a 12px tertiary line under the
+  title (the workspace title, falling back to the directory basename and then
+  to `Ungrouped` for a session no workspace claims); with it off, the list stays
+  a single compact line per session.
 - **Row actions go through public services** — archive, pin and fork all run
   through the injected `uiWorkspace` (`archiveSession` / `pinSession` /
   `forkSession`), and rename through `ctx.sessions` (it lends the session's
@@ -203,11 +204,6 @@ the committed `lib/` drifts from a fresh build.
   (`WorkspaceArchiveError` + `workspace/session-active`) the stop-and-archive
   confirmation is raised; every other failure is logged, because the plugin owns
   no notice surface.
-- **Two deliberate differences** — the card keeps its 0ms dwell (an earlier
-  request: no delay at all, with the stale marker hiding an abandoned card
-  immediately) where the shell's own rows wait 800ms; and the title keeps its
-  ellipsis on hover instead of hard-clipping and marquee-scrolling, because the
-  card already shows the full title at once.
 - **Folding the workspace list** — the shell renders one `_groupSection` per
   workspace and exposes no "show fewer" affordance, slot, store or config field,
   so the plugin applies it from the outside: the groups that lose the ranking get
@@ -299,6 +295,10 @@ the committed `lib/` drifts from a fresh build.
 - **One page at a time** — 20 rows render first and each scroll appends 20
   more; with a lot of history, reaching the oldest session means scrolling to the
   end, and there is no page number or jump target.
+- **No hover card** — a row shows no floating card, so the full title of a
+  clipped session is only readable through the row's accessible name (or by
+  widening the column). The `Show project names` view option is the way to see
+  which project a session belongs to.
 - **The rename dialog is its own** — the shell's rename dialog is driven by a
   `ui-workspace` internal store a plugin cannot reach, so the plugin carries its
   own copy of the shell's “Rename session” dialog (44px field, autofocus with the

@@ -77,9 +77,9 @@ describe('deriveRecentRows', () => {
   })
 
   it('names the owning workspace, then the directory basename, then the ungrouped label', () => {
-    // The hover card is the only place a flat cross-project list says which
-    // project a session belongs to, so the label has to be right for a session
-    // the registry claims, one it does not, and one with no directory at all.
+    // The workspace label is the only thing that says which project a session
+    // belongs to, so it has to be right for a session the registry claims, one
+    // it does not, and one with no directory at all.
     const list = listState([
       summary('a', { updatedAt: 30, cwd: '/work/one' }),
       summary('b', { updatedAt: 20, cwd: '/Users/me/Projects/dsh-recent/' }),

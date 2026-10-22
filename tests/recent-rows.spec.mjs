@@ -69,9 +69,34 @@ describe('recent row status', () => {
     expect(state).toMatch(/return 'idle'/)
     expect(tsx).toMatch(/const showStatus = state !== 'idle'/)
     expect(tsx).toMatch(/\{showStatus && <StateDot state=\{state\} \/>\}/)
-    // The card owns its status line, so it can name idle even when the row's
-    // leading cell is left for the shell's scheduled-task marker.
-    expect(tsx).toMatch(/<div className=\{css\.cardStatus\}>\s*<StateDot state=\{state\} \/>/)
+  })
+})
+
+describe('recent row hover card', () => {
+  it('floats nothing on hover: no hover card, no card body, no stale marker', () => {
+    // The rows carry no card of their own (2026-10-22, 豆爸): hovering a row
+    // shows the highlight and swaps the trailing cell, and nothing floats above
+    // the list. The primitive and the whole stale-card machinery go with it.
+    expect(tsx).not.toMatch(/HoverCard/)
+    expect(tsx).not.toMatch(/RecentRowCard/)
+    expect(tsx).not.toMatch(/data-recent-stale/)
+    expect(tsx).not.toMatch(/hoverTimeLabel/)
+    expect(tsx).not.toMatch(/CARD_DWELL_MS/)
+    // The card's own styles go with it, including the rule that hid a stale
+    // card through the primitive's portalled wrapper.
+    expect(css).not.toMatch(/\.card\b/)
+    expect(css).not.toMatch(/data-recent-stale/)
+    // And the copy affordance the card owned is gone with it.
+    expect(tsx).not.toMatch(/copyText=/)
+    expect(tsx).not.toMatch(/copyLabel=/)
+    expect(tsx).not.toMatch(/copiedLabel=/)
+  })
+
+  it('keeps the row itself intact: the title is still reachable without a card', () => {
+    // The accessible name carries the full title, so removing the card costs
+    // the reader nothing; the visible title keeps its ellipsis.
+    expect(tsx).toMatch(/aria-label=\{t\('row\.open', \{ name: row\.title \}\)\}/)
+    expect(tsx).toMatch(/<span className=\{css\.title\}>\{row\.title\}<\/span>/)
   })
 })
 

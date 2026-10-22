@@ -2,8 +2,8 @@
    the shell's own sidebar (section header 36px / 14px tertiary; session rows
    32px / 0 8px; fold row 28px / 6px 12px 0 6px at 14px) so the workspace list above
    and the recent list below read as one column. Row colors come from the
-   theme's semantic aliases; the hover card's are component constants — its
-   surface is fixed dark in both themes. */
+   theme's semantic aliases; the rows float nothing — a hover shows the fill
+   and swaps the trailing cell, and no card rises above the list. */
 
 .section {
   /* The column's last content: the section keeps its natural height and never
@@ -349,78 +349,6 @@
 
 .iconButton:hover {
   color: var(--dsw-alias-label-primary);
-}
-
-/* Hover-card body: the workspace tree's session-card values (title white,
-   supporting lines #cfd3d6, status #adb2b8). The card surface is fixed
-   #2C2C2E in both themes (the primitive's own figma value), so these are
-   component constants rather than theme tokens — a themed label color would
-   go dark-on-dark in light mode. */
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* A card the pointer has left must be gone the instant another row takes the
-   hover. The primitive keeps it mounted through its own 200ms pointer grace and
-   the section cannot close it from outside, so hiding it here is what stops a
-   sweep down the list from stacking panels. The card body carries the marker;
-   `:has` is the only way from our content up to the primitive's portalled
-   wrapper, the one element whose visibility this plugin does not own.
-   Hidden with `visibility`, not `display`: the wrapper keeps its box, so the
-   primitive's own measurement of the card stays valid while it is hidden. */
-body > div:has(> [data-recent-stale]) {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.cardTitle {
-  color: #fff;
-  overflow-wrap: break-word;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.cardTime {
-  color: #cfd3d6;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.cardStatus {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #adb2b8;
-  font-size: 12px;
-  line-height: 20px;
-}
-
-/* The project line: the one fact a flat cross-project list has to carry, drawn
-   with the card's own supporting color and size (the shell's `hoverPath` values)
-   so it reads as part of the card rather than as a foreign row. */
-.cardWorkspace {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: #cfd3d6;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.cardFolder {
-  flex: none;
-}
-
-.cardWorkspaceName {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* The rename dialog's field: the shell's own rename input, element for element

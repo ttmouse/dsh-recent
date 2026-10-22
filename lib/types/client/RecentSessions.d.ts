@@ -24,17 +24,15 @@ export type RecentSessionsProps = PropsRuntime<'sidebar.footer.action'> & Recent
  */
 export declare function rowState(row: RecentRow): StateDotState;
 /**
- * The live-state line one row and its card carry: the interaction that waits on
- * this user, live activity, the unread completion reminder, or rest. The
- * shell's card says the same thing in the same order, and it names rest
- * explicitly — so this returns a label for every state.
+ * The live-state line one row carries: the interaction that waits on this
+ * user, live activity, the unread completion reminder, or rest. The shell says
+ * the same thing in the same order, and it names rest explicitly — so this
+ * returns a label for every state.
  *
- * The row and the card disagree about rest on purpose, and the shell is the
- * reason: a row whose leading cell says nothing is a row the shell has handed
- * to its own `sidebar.session.row.leading` seat (the scheduled-task clock), so
- * a neutral ring painted there would sit on top of whatever that seat renders.
- * The row therefore gates on {@link rowState}, while the card — which has the
- * whole line to itself — names rest the way the shell's card does.
+ * The row gates on {@link rowState} rather than on this label: a row whose
+ * leading cell says nothing is a row the shell has handed to its own
+ * `sidebar.session.row.leading` seat (the scheduled-task clock), so a neutral
+ * ring painted there would sit on top of whatever that seat renders.
  * @param row - the derived row.
  * @param t - locale seat.
  * @returns the label for this row's state.
