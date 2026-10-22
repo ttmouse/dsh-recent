@@ -48,8 +48,8 @@ import { createPortal } from 'react-dom'
 import type { ReactNode, RefObject } from 'react'
 import {
   Button, HoverCard, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconChevronRightOutlineRegular,
-  IconEllipsisOutlineRegular, IconFolderCloseRegular, IconPinFillRegular, IconPinOutlineRegular,
-  IconSlidersTwoOutlineRegular, Menu, Modal, StateDot, Tooltip, relativeTime,
+  IconEditOutlineRegular, IconEllipsisOutlineRegular, IconFolderCloseRegular, IconPinFillRegular,
+  IconPinOutlineRegular, IconSlidersTwoOutlineRegular, Menu, Modal, StateDot, Tooltip, relativeTime,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
@@ -390,6 +390,7 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
  * @param props.t - locale seat.
  * @param props.actions - the session actions this row performs.
  * @param props.onArchive - archive this row, raising the confirmation when the Host refuses.
+ * @param props.onRename - open this row's rename dialog, seeded with its current title.
  * @param props.stale - whether another row currently owns the hover.
  * @param props.onHover - announce that this row took the hover.
  * @param props.showWorkspace - whether the row carries the project-name line.
@@ -400,12 +401,13 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
  *   timeline's running/idle gap is a fact about its neighbours.
  * @returns the row element.
  */
-function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWorkspace, separatesGroups, inPinnedArea }: {
+function RecentRowItem({ row, now, t, actions, onArchive, onRename, stale, onHover, showWorkspace, separatesGroups, inPinnedArea }: {
   row: RecentRow
   now: number
   t: RecentTranslate
   actions: RecentActions
   onArchive: (row: RecentRow) => void
+  onRename: (row: RecentRow) => void
   stale: boolean
   onHover: () => void
   showWorkspace: boolean
@@ -518,12 +520,14 @@ function RecentRowItem({ row, now, t, actions, onArchive, stale, onHover, showWo
                         label: t(row.pinned ? 'menu.unpinSession' : 'menu.pinSession'),
                         icon: row.pinned ? <IconPinFillRegular /> : <IconPinOutlineRegular />,
                       },
+                      { id: 'rename', label: t('menu.renameSession'), icon: <IconEditOutlineRegular size={14} /> },
                       { id: 'fork', label: t('menu.fork'), icon: <IconBranchOutlineRegular /> },
                       { id: 'archive', label: t('menu.archiveSession'), icon: <IconArchiveOutlineRegular size={14} /> },
                     ]}
                     onSelect={(id) => {
                       setMenuOpen(false)
                       if (id === 'pin') (row.pinned ? actions.unpin : actions.pin)(row.id)
+                      else if (id === 'rename') onRename(row)
                       else if (id === 'fork') actions.fork(row.id)
                       else onArchive(row)
                     }}
@@ -616,6 +620,83 @@ function ArchiveConfirm({ request, stopAndArchive, onSettle, t }: {
 }
 
 /**
+ * The row's rename dialog: the shell's own rename dialog, on the shell's own
+ * wording, its field, and its two actions — because the shell's dialog is driven
+ * by a browser-private store this plugin cannot reach, so the section carries
+ * its own. Sessions have no client-side name-conflict rule (the Host
+ * normalizes), and unlike Workspace rename an unchanged title is not blocked:
+ * the only disabled state is an empty draft or a rename already in flight.
+ *
+ * The draft seeds from the row's title on mount, and the dialog is keyed by the
+ * Session, so a second rename starts a fresh draft instead of inheriting the
+ * last one's text — and in-flight state dies with the request it belonged to.
+ * Enter commits (except the Enter that settles an IME composition, which must
+ * not submit), and the failure line is the Host's own message.
+ * @param props.request - the row being renamed, with its current title.
+ * @param props.rename - rename that Session, resolving once the Host accepts.
+ * @param props.onSettle - close the dialog.
+ * @param props.t - locale seat.
+ * @returns the dialog.
+ */
+function RenameDialog({ request, rename, onSettle, t }: {
+  request: { id: SessionId; title: string }
+  rename: RecentActions['rename']
+  onSettle: () => void
+  t: RecentTranslate
+}): ReactNode {
+  const [draft, setDraft] = useState(request.title)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | undefined>(undefined)
+  // IME composition: the Enter that commits a composition must not submit.
+  const composing = useRef(false)
+  const trimmed = draft.trim()
+  const blocked = pending || trimmed === ''
+  const close = () => { if (!pending) onSettle() }
+  const confirm = () => {
+    if (blocked) return
+    setPending(true)
+    setError(undefined)
+    rename(request.id, trimmed).then(() => {
+      setPending(false)
+      onSettle()
+    }).catch((reason: unknown) => {
+      setPending(false)
+      setError(reason instanceof Error ? reason.message : String(reason))
+    })
+  }
+  return (
+    <Modal
+      open
+      onClose={close}
+      closeLabel={t('close')}
+      title={t('rename.session.title')}
+      footer={<>
+        <Button variant="outline" disabled={pending} onClick={close}>{t('cancel')}</Button>
+        <Button variant="primary" disabled={blocked} onClick={confirm}>{t('menu.renameSession')}</Button>
+      </>}
+    >
+      <input
+        className={css.renameInput}
+        value={draft}
+        aria-label={t('field.sessionName')}
+        data-modal-autofocus
+        disabled={pending}
+        onFocus={(event) => { event.target.select() }}
+        onChange={(event) => { setDraft(event.target.value); setError(undefined) }}
+        onCompositionStart={() => { composing.current = true }}
+        onCompositionEnd={() => { composing.current = false }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || composing.current) return
+          event.preventDefault()
+          confirm()
+        }}
+      />
+      {error !== undefined && <div className={css.archiveError}>{error}</div>}
+    </Modal>
+  )
+}
+
+/**
  * Render the 最近 section and keep the workspace section folded the same way.
  * @param props - composed slot props (owner wide flag, standard kit hooks, injected actions, locale seat).
  * @returns the section element, or null while the rail is collapsed or no session holds history.
@@ -623,7 +704,7 @@ function ArchiveConfirm({ request, stopAndArchive, onSettle, t }: {
 export function RecentSessions(
   {
     wide, t, useSessions, useSessionStatus, useWorkspaces,
-    open, archive, stopAndArchive, pin, unpin, fork,
+    open, archive, stopAndArchive, pin, unpin, rename, fork,
   }: RecentSessionsProps,
 ): ReactNode {
   const list = useSessions(snapshot => snapshot)
@@ -655,6 +736,9 @@ export function RecentSessions(
   // The Session the Host refused to archive, waiting on the stop-and-archive
   // confirmation. One at a time: the dialog owns the screen while it is up.
   const [archiveRequest, setArchiveRequest] = useState<{ id: SessionId; title: string } | undefined>(undefined)
+  // The row whose rename dialog is up. Like the archive request it holds the
+  // row's title, so the dialog seeds its draft without re-reading the catalog.
+  const [renameRequest, setRenameRequest] = useState<{ id: SessionId; title: string } | undefined>(undefined)
   const section = useRef<HTMLDivElement>(null)
   const pinnedSection = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLLIElement>(null)
@@ -663,8 +747,8 @@ export function RecentSessions(
   // header, so it reads as a standing area of the sidebar instead of as the
   // project tree's first item.
   const sectionRoot = useWorkspaceSectionFront(pinnedSection)
-  const actions = useMemo<RecentActions>(() => ({ open, archive, stopAndArchive, pin, unpin, fork }),
-    [open, archive, stopAndArchive, pin, unpin, fork])
+  const actions = useMemo<RecentActions>(() => ({ open, archive, stopAndArchive, pin, unpin, rename, fork }),
+    [open, archive, stopAndArchive, pin, unpin, rename, fork])
   const rows = useMemo(() => deriveRecentRows({
     list,
     status,
@@ -696,6 +780,13 @@ export function RecentSessions(
       setArchiveRequest({ id: row.id, title: row.title })
     })
   }, [actions])
+
+  // A rename is asked for from the row's menu and answered by the dialog, which
+  // outlives the row: the menu unmounts with the selection, so the request (and
+  // with it the row's title) is lifted into the section before it does.
+  const renameRow = useCallback((row: RecentRow) => {
+    setRenameRequest({ id: row.id, title: row.title })
+  }, [])
 
   // The workspace list's fold keeps the groups used most recently, so it needs
   // the newest history time of every group. The fold layer keeps its observer
@@ -805,6 +896,7 @@ export function RecentSessions(
             t={t}
             actions={actions}
             onArchive={archiveRow}
+            onRename={renameRow}
             stale={hoveredID !== undefined && hoveredID !== row.id}
             onHover={() => {
               setHoveredID(current => current === row.id ? current : row.id)
@@ -851,6 +943,7 @@ export function RecentSessions(
             t={t}
             actions={actions}
             onArchive={archiveRow}
+            onRename={renameRow}
             stale={hoveredID !== undefined && hoveredID !== row.id}
             onHover={() => {
               setHoveredID(current => current === row.id ? current : row.id)
@@ -868,6 +961,15 @@ export function RecentSessions(
           request={archiveRequest}
           stopAndArchive={stopAndArchive}
           onSettle={() => { setArchiveRequest(undefined) }}
+          t={t}
+        />
+      )}
+      {renameRequest !== undefined && (
+        <RenameDialog
+          key={renameRequest.id}
+          request={renameRequest}
+          rename={rename}
+          onSettle={() => { setRenameRequest(undefined) }}
           t={t}
         />
       )}

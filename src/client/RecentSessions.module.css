@@ -423,6 +423,28 @@ body > div:has(> [data-recent-stale]) {
   text-overflow: ellipsis;
 }
 
+/* The rename dialog's field: the shell's own rename input, element for element
+   (44px, the 14/22 type, the hairline border and lg radius), so a rename asked
+   for here reads as the rename asked for from the workspace tree. */
+.renameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 7px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-lg);
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.renameInput:disabled {
+  color: var(--dsw-alias-label-dimmed);
+}
+
 /* The stop-and-archive confirmation's parts: the shell's own archive dialog
    paints its commit action in the error color and its failure line in plain
    error text. */

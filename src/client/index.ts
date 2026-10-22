@@ -8,6 +8,9 @@
  * framework standard kit.
  */
 import type { Context } from '@deepseek-ai/cordis'
+// Type-only: pulls the Session Controller's Context merge (ctx.sessions), the
+// face the rename hop borrows a Session binding through.
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the renderer's Context merge (ctx.slots) and the
@@ -24,12 +27,13 @@ import { recentActions } from './sessionActions.ts'
 import { en, NS, zh } from './locales.ts'
 
 /**
- * Required services: the slot registry, the locale service, and the two owners
- * of the standard kit this section reads. `uiSession` and `uiWorkspace` are the
- * plugins that publish the `useSessions` / `useSessionStatus` / `useWorkspaces`
- * root hooks, so waiting on them keeps the first render from seeing them absent.
+ * Required services: the slot registry, the locale service, the Session
+ * Controller the rename hop borrows a binding from, and the two owners of the
+ * standard kit this section reads. `uiSession` and `uiWorkspace` are the plugins
+ * that publish the `useSessions` / `useSessionStatus` / `useWorkspaces` root
+ * hooks, so waiting on them keeps the first render from seeing them absent.
  */
-export const inject = ['slots', 'locale', 'uiSession', 'uiWorkspace']
+export const inject = ['slots', 'locale', 'sessions', 'uiSession', 'uiWorkspace']
 
 /**
  * Client plugin body: contribute the 最近 section to the sidebar foot. The
@@ -44,6 +48,6 @@ export function apply(ctx: Context): void {
     id: 'recent',
     order: 30,
     locale: NS,
-    inject: () => recentActions(ctx.uiWorkspace),
+    inject: () => recentActions(ctx.uiWorkspace, ctx.sessions),
   }, RecentSessions))
 }

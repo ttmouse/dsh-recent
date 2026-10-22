@@ -45,6 +45,6 @@ export declare function statusLabel(row: RecentRow, t: RecentTranslate): string;
  * @param props - composed slot props (owner wide flag, standard kit hooks, injected actions, locale seat).
  * @returns the section element, or null while the rail is collapsed or no session holds history.
  */
-export declare function RecentSessions({ wide, t, useSessions, useSessionStatus, useWorkspaces, open, archive, stopAndArchive, pin, unpin, fork, }: RecentSessionsProps): ReactNode;
+export declare function RecentSessions({ wide, t, useSessions, useSessionStatus, useWorkspaces, open, archive, stopAndArchive, pin, unpin, rename, fork, }: RecentSessionsProps): ReactNode;
 export {};
 //# sourceMappingURL=RecentSessions.d.ts.map

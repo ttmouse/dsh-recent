@@ -21,8 +21,11 @@ export type RecentKey =
   | 'actions.unpin'
   | 'menu.pinSession'
   | 'menu.unpinSession'
+  | 'menu.renameSession'
   | 'menu.fork'
   | 'menu.archiveSession'
+  | 'rename.session.title'
+  | 'field.sessionName'
   | 'workspace.ungrouped'
   | 'status.running'
   | 'status.completed'
@@ -74,8 +77,11 @@ export const zh: Record<RecentKey, string> = {
   'actions.unpin': '取消置顶',
   'menu.pinSession': '置顶会话',
   'menu.unpinSession': '取消置顶',
+  'menu.renameSession': '重命名',
   'menu.fork': '分叉会话',
   'menu.archiveSession': '归档会话',
+  'rename.session.title': '重命名会话',
+  'field.sessionName': '会话名称',
   'workspace.ungrouped': '未分组',
   'status.running': '进行中',
   'status.completed': '已完成',
@@ -117,8 +123,11 @@ export const en: Record<RecentKey, string> = {
   'actions.unpin': 'Unpin',
   'menu.pinSession': 'Pin session',
   'menu.unpinSession': 'Unpin session',
+  'menu.renameSession': 'Rename',
   'menu.fork': 'Fork session',
   'menu.archiveSession': 'Archive session',
+  'rename.session.title': 'Rename session',
+  'field.sessionName': 'Session name',
   'workspace.ungrouped': 'Ungrouped',
   'status.running': 'Running',
   'status.completed': 'Completed',

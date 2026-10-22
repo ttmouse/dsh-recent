@@ -44,7 +44,7 @@ the column carries from the project tree into history.
   `--dsw-alias-interactive-bg-hover`).
 - **Hovering swaps in the actions** — while the pointer is on a row (or its menu
   is open) the age and the pin marker give way to that row's actions: the `…`
-  menu (pin / fork / archive), archive, and pin, with the shell's own icons and
+  menu (pin / rename / fork / archive), archive, and pin, with the shell's own icons and
   spacing (16px buttons, 10px apart).
 - **Hovering moves nothing** — the pointer changes what a row *shows* (its fill,
   and what sits in a fixed-width trailing cell), never *where* anything is: the
@@ -192,7 +192,9 @@ the committed `lib/` drifts from a fresh build.
   shell's card gives.
 - **Row actions go through public services** — archive, pin and fork all run
   through the injected `uiWorkspace` (`archiveSession` / `pinSession` /
-  `forkSession`). The shell's own row-action slots
+  `forkSession`), and rename through `ctx.sessions` (it lends the session's
+  binding to `session.rename`), because `uiWorkspace` carries no rename. The
+  shell's own row-action slots
   (`sidebar.workspaces.session.row.action`,
   `sidebar.workspaces.session.menu.item`) are declared by `ui-workspace` and a
   child slot has exactly one declaring entry, so a plugin cannot declare or
@@ -297,11 +299,17 @@ the committed `lib/` drifts from a fresh build.
 - **One page at a time** — 20 rows render first and each scroll appends 20
   more; with a lot of history, reaching the oldest session means scrolling to the
   end, and there is no page number or jump target.
-- **No search, no rename** — search stays in the workspace tree, and so does
-  rename: the shell's rename dialog is driven by a `ui-workspace` internal store
-  a plugin cannot reach, so the recent row's `…` menu carries one entry less than
-  the shell's session menu. For a session from long ago, search is still faster
-  than scrolling.
+- **The rename dialog is its own** — the shell's rename dialog is driven by a
+  `ui-workspace` internal store a plugin cannot reach, so the plugin carries its
+  own copy of the shell's “Rename session” dialog (44px field, autofocus with the
+  text selected, Enter commits, an Enter that settles an IME composition does
+  not, and the failure line is the host's own message). The rename itself takes
+  the shell's own route — `ctx.sessions` lends the session's binding to
+  `session.rename` under the same `workspaceOperation` source label — so the title
+  the host accepted settles into that session's `title` projection at once and
+  the row updates on the spot, without waiting for the next control-stream frame.
+- **No search** — search stays in the workspace tree. For a session from long ago,
+  search is still faster than scrolling.
 - **A title-less session shows its id** — titles are projected by the host from
   the log; for old sessions without one the row falls back to `displayTitle`
   (usually the project directory name or the session id).
