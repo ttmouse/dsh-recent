@@ -1,0 +1,13 @@
+{
+  "runId": "run-1791496232538-49493",
+  "routine": "taskboard-claim-af2ddb6b-633",
+  "profile": "headless",
+  "cwd": "/Users/douba/Projects/dsh-recent",
+  "status": "ok",
+  "startedAt": 1791496232538,
+  "sessionId": "claim-af2ddb6b-e8e118c2",
+  "finishedAt": 1791496444712,
+  "durationMs": 212174,
+  "exitCode": 0,
+  "digest": "本轮已完成，议题已移到 in_review。\n\n![改前改后对比](</Users/douba/Projects/dsh-recent/screenshots/AF2DDB6B6336-6-before-after.png>)\n\n**为什么运行中的对话沉在下面**：「最近」列表原来只按「最后活动时间」排序——运行状态只用来画那个转圈的小圆圈，不参与排序。一条已经持续跑了 36 分钟的会话，如果这期间没写入新的历史条目，时间戳就停在开头，于是被压到只被看过一眼的闲置会话下面。\n\n**改动**：[rows.ts](</Users/douba/Projects/dsh-recent/src/client/rows.ts#L153-L159>) 的排序改为「运行中的行一律置顶，组内仍按时间倒序」；干完活后自动回到正常时间位置。附回归测试，vitest 94 用例全绿，typecheck 通过，lib/ 已重建并随 [commit 6bf1396](</Users/douba/Projects/dsh-recent>) 入库（不 push）。\n\n**留了一个人可拍的点**：运行中的会话多时会占住顶部；若嫌打扰可以改成只置顶最近几条，欢迎在议题里评论。看板评论已附同一张对比图留档，议题现停在 in_review 等你验收。"
+}

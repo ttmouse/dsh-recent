@@ -1,0 +1,14 @@
+{
+  "runId": "run-1791620268204-5c81a",
+  "routine": "taskboard-claim-af2ddb6b-633",
+  "profile": "headless",
+  "cwd": "/Users/douba/Projects/dsh-recent",
+  "status": "failed",
+  "startedAt": 1791620268204,
+  "sessionId": "claim-af2ddb6b-0d7ba9a6",
+  "finishedAt": 1791623868452,
+  "durationMs": 3600248,
+  "exitCode": 1,
+  "digest": "Before-fix confirmed: 27 visible, 0 fold rows — fold completely off. Now restore the fix and rebuild:\n\n",
+  "error": "claim turn did not end within 60min (stopped?)"
+}

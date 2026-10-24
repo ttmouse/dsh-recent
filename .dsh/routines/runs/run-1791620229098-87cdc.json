@@ -1,0 +1,14 @@
+{
+  "runId": "run-1791620229098-87cdc",
+  "routine": "taskboard-claim-af2ddb6b-633",
+  "profile": "headless",
+  "cwd": "/Users/douba/Projects/dsh-recent",
+  "status": "failed",
+  "startedAt": 1791620229098,
+  "sessionId": "claim-af2ddb6b-173c6d0a",
+  "finishedAt": 1791623830058,
+  "durationMs": 3600960,
+  "exitCode": 1,
+  "digest": "图中第三格标签里的「⌄」字符没渲染出来，换成截图里实际用的「›」：\n\n",
+  "error": "claim turn did not end within 60min (stopped?)"
+}
