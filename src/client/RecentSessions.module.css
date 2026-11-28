@@ -184,20 +184,6 @@
      carries the operator down to it and past it. */
 }
 
-/* The first idle row right after the running group: the gap makes the two
-   states read as two blocks instead of one continuous column — the same
-   boundary the sort orders, made visible in spacing.
-
-   The value is the column's own group step, not a number of its own: the shell
-   separates two workspace sections with 4px, and the status view separates two
-   cards of the same bucket with 4px. A wider break here reads as a hole in a
-   list that has no heading to justify one (2026-11-29, 豆爸: the 10px step
-   looked wrong next to everything else). The shell's own `>*+*` 2px slot
-   spacing does not reach this list, so 4px is the visible gap. */
-.groupGap {
-  margin-top: 4px;
-}
-
 /* The end of the rendered window: the element the section watches to decide
    that the next page of older sessions should load. It keeps a real box (an
    area-less target has no intersection to report) while staying invisible and

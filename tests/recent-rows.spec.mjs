@@ -205,15 +205,15 @@ describe('recent row hover geometry', () => {
     expect(list).toMatch(/gap:\s*4px/)
   })
 
-  it('breaks the running block from the idle rows with the column\'s own 4px step', () => {
-    // One step for every group boundary in the column: the shell separates two
-    // workspace sections with 4px and the status view separates two cards of one
-    // bucket with 4px, so the running/idle break cannot be a number of its own
-    // (a 10px hole with no heading above it read as a mistake, 2026-11-29).
-    const gap = ruleBody('.groupGap')
-    expect(gap, 'the running/idle boundary needs its own gap').toBeDefined()
-    expect(gap).toMatch(/margin-top:\s*4px/)
-    expect(ruleBody('.row'), 'the gap lives on the li, never on the row box').not.toMatch(/margin/)
+  it('spaces every row the same, including the running/idle boundary', () => {
+    // One step for the whole column: the list's own 4px. A second margin on the
+    // first idle row made that one boundary 8px while its neighbours sat at 4px
+    // (2026-11-29, 豆爸: 进行中的和没有进行中的之间间距不对). The dot already
+    // says which state a row is in; the gap must not say it again.
+    expect(css, 'no row may carry a gap of its own').not.toMatch(/\.groupGap/)
+    expect(tsx, 'the row takes no separation prop').not.toMatch(/separatesGroups/)
+    expect(ruleBody('.row'), 'the gap lives on the list, never on the row box').not.toMatch(/margin/)
+    expect(ruleBody('.list')).toMatch(/gap:\s*4px/)
   })
 
   it('paints the current row\'s fill on the same inset layer', () => {

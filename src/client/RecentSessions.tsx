@@ -337,14 +337,11 @@ function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, listView, onListVie
  * @param props.onArchive - archive this row, raising the confirmation when the Host refuses.
  * @param props.onRename - open this row's rename dialog, seeded with its current title.
  * @param props.showWorkspace - whether the row carries the project-name line.
- * @param props.separatesGroups - whether this row opens the idle group right
- *   after the running one, so its `li` carries the gap between the two states.
  * @param props.inPinnedArea - whether the row sits in the 置顶 area, where the
- *   resting pin marker says nothing (every row there is pinned) and only the
- *   timeline's running/idle gap is a fact about its neighbours.
+ *   resting pin marker says nothing: every row there is pinned.
  * @returns the row element.
  */
-function RecentRowItem({ row, now, t, actions, onArchive, onRename, showWorkspace, separatesGroups, inPinnedArea }: {
+function RecentRowItem({ row, now, t, actions, onArchive, onRename, showWorkspace, inPinnedArea }: {
   row: RecentRow
   now: number
   t: RecentTranslate
@@ -352,7 +349,6 @@ function RecentRowItem({ row, now, t, actions, onArchive, onRename, showWorkspac
   onArchive: (row: RecentRow) => void
   onRename: (row: RecentRow) => void
   showWorkspace: boolean
-  separatesGroups: boolean
   inPinnedArea?: boolean
 }): ReactNode {
   const state = rowState(row)
@@ -383,7 +379,7 @@ function RecentRowItem({ row, now, t, actions, onArchive, onRename, showWorkspac
     .filter(part => part !== '').join(' ')
   const pinLabel = row.pinned ? t('actions.unpin') : t('actions.pin')
   return (
-    <li className={separatesGroups ? css.groupGap : undefined}>
+    <li>
       <div
         className={rowClass}
         role="treeitem"
@@ -856,7 +852,6 @@ export function RecentSessions(
             onArchive={archiveRow}
             onRename={renameRow}
             showWorkspace={showWorkspace}
-            separatesGroups={false}
             inPinnedArea
           />
         ))}
@@ -896,7 +891,7 @@ export function RecentSessions(
         />
       </div>
       {!recentFolded && listView === 'timeline' && <ul className={css.list}>
-        {visibleRows.map((row, index) => (
+        {visibleRows.map(row => (
           <RecentRowItem
             key={row.id}
             row={row}
@@ -906,7 +901,6 @@ export function RecentSessions(
             onArchive={archiveRow}
             onRename={renameRow}
             showWorkspace={showWorkspace}
-            separatesGroups={index > 0 && visibleRows[index - 1]?.running === true && !row.running}
           />
         ))}
         {visibleRows.length < rows.length && (
@@ -950,7 +944,6 @@ export function RecentSessions(
                   onArchive={archiveRow}
                   onRename={renameRow}
                   showWorkspace
-                  separatesGroups={false}
                 />
               ))}
               {group.bucket === 'idle' && shown.length < group.rows.length && (
