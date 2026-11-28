@@ -131,6 +131,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* One status bucket. The heading names the bucket; the rows under it are the
+   same session rows the timeline uses. Buckets stack with the same gap the
+   timeline uses between its running block and its idle block. */
+.statusGroup + .statusGroup {
+  margin-top: 10px;
+}
+
+/* A current row and the one under the pointer both paint a full-height fill.
+   With no gap those fills touch and read as one block. 4px is the gutter the
+   fill already keeps at each side, so the card floats on every side. The
+   timeline list stays flush with the tree. */
+.statusGroup .list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* One bucket's heading: a button, because it folds its own rows away. The
+   arrow carries the fold direction like the section headers above it; the count
+   annotates the label. */
+.groupHeading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupHeading:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
 .list {
   list-style: none;
   margin: 0;

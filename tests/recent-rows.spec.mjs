@@ -199,12 +199,50 @@ describe('recent row hover geometry', () => {
     expect(tsx).toMatch(/aria-selected=\{row\.current\}/)
   })
 
+  it('keeps a 4px gap between status rows so two highlighted cards stay apart', () => {
+    const list = ruleBody('.statusGroup .list')
+    expect(list, 'status rows need their own gap; the timeline list stays flush').toBeDefined()
+    expect(list).toMatch(/gap:\s*4px/)
+    expect(ruleBody('.list')).not.toMatch(/gap/)
+  })
+
   it('paints the current row\'s fill on the same inset layer', () => {
     // The two highlighted states have to look like each other and like the
     // hover: same fill, same gutter, same radius — one rule, three selectors.
     const fill = ruleBody('.row:hover::before,\n.rowActive::before,\n.rowCurrent::before')
     expect(fill, 'the current row must share the hover fill rule').toBeDefined()
     expect(fill).toMatch(/background:\s*var\(--dsw-alias-interactive-bg-hover\)/)
+  })
+})
+
+describe('status group fold', () => {
+  it('makes each bucket heading its own fold button', () => {
+    const groups = tsx.slice(tsx.indexOf("listView === 'status' && statusGroups.map"))
+    const heading = groups.slice(groups.indexOf('<button'), groups.indexOf('</button>'))
+    expect(heading, 'the heading must be a button, not a label').toMatch(/type="button"/)
+    expect(heading).toMatch(/className=\{css\.groupHeading\}/)
+    expect(heading, 'the fold state has to be announced').toMatch(/aria-expanded=\{!bucketFolded\}/)
+    // The arrow turns the way the section headers' arrows do.
+    expect(heading).toMatch(/bucketFolded \? css\.chevron : `\$\{css\.chevron\} \$\{css\.chevronOpen\}`/)
+  })
+
+  it('folds one bucket at a time, and starts with every bucket open', () => {
+    // A Set of buckets, so folding 空闲 leaves the attention groups as they were.
+    expect(tsx).toMatch(/useState<ReadonlySet<StatusBucket>>\(\(\) => new Set\(\)\)/)
+    const groups = tsx.slice(tsx.indexOf("listView === 'status' && statusGroups.map"))
+    expect(groups, 'a folded bucket renders no rows').toMatch(/\{!bucketFolded && <ul/)
+    // The count stays visible with the label, so the folded group still says
+    // how much it holds.
+    expect(groups).toMatch(/<span className=\{css\.pinnedCount\}>\{group\.rows\.length\}<\/span>/)
+  })
+
+  it('keeps the heading metrics of the rows it names', () => {
+    const heading = ruleBody('.groupHeading')
+    expect(heading, '.groupHeading must exist').toBeDefined()
+    expect(heading).toMatch(/height:\s*28px/)
+    expect(heading).toMatch(/font-size:\s*14px/)
+    expect(heading, 'a button brings its own chrome; it must not show it').toMatch(/background:\s*transparent/)
+    expect(heading).toMatch(/border:\s*none/)
   })
 })
 

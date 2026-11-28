@@ -458,6 +458,13 @@ let owner: WorkspaceListFold | undefined
 export class WorkspaceListFold {
   private collapsed = false
   private expanded = false
+  /**
+   * The status view owns the column: the project tree and its header step
+   * aside so the same conversations are not listed a second time. The fold's
+   * own collapsed/expanded choice is left untouched and comes back when the
+   * status view leaves.
+   */
+  private suppressed = false
   /** Set by {@link dispose}: a disposed layer never writes again, not even from a queued apply. */
   private disposed = false
   /** Group keys the operator unfolded past {@link SESSION_FOLD_LIMIT} sessions. */
@@ -536,6 +543,18 @@ export class WorkspaceListFold {
   }
 
   /**
+   * Hide or restore the project tree. While suppressed, every group and the
+   * section header stay out of sight and the fold row is not offered; the
+   * stored fold choice is not changed.
+   * @param suppressed - true while another view is showing these conversations.
+   */
+  setSuppressed(suppressed: boolean): void {
+    if (this.suppressed === suppressed) return
+    this.suppressed = suppressed
+    this.apply()
+  }
+
+  /**
    * Fold or unfold the list.
    * @param expanded - true shows every group, false keeps the fold limit.
    */
@@ -598,6 +617,7 @@ export class WorkspaceListFold {
     // the portal's nodes, so tearing them out here would leave React updating a
     // detached tree.
     if (this.header?.isConnected === true) {
+      setHidden(this.header, false)
       this.header.removeEventListener('click', this.onHeaderClick)
       this.header.removeAttribute(SECTION_COLLAPSED_ATTRIBUTE)
       this.header.removeAttribute('aria-expanded')
@@ -649,6 +669,13 @@ export class WorkspaceListFold {
     const container = workspaceListContainer(document)
     const groups = container === undefined ? [] : groupSections(container)
     this.applySectionHeader()
+    if (this.suppressed) {
+      if (this.header !== undefined) setHidden(this.header, true)
+      for (const group of groups) setHidden(group, true)
+      this.button.remove()
+      return
+    }
+    if (this.header !== undefined) setHidden(this.header, false)
     if (container === undefined) {
       this.button.remove()
       return

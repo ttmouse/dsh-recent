@@ -55,12 +55,13 @@ import {
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { RecentPending, RecentRow } from './rows.ts'
-import { derivePinnedRows, deriveRecentRows, FOLD_LIMIT, growWindow, RECENT_PAGE_SIZE } from './rows.ts'
+import type { RecentPending, RecentRow, StatusBucket } from './rows.ts'
+import { derivePinnedRows, deriveRecentRows, deriveStatusGroups, FOLD_LIMIT, growWindow, RECENT_PAGE_SIZE } from './rows.ts'
 import type { RecentActions } from './sessionActions.ts'
 import { groupRecency, loadWorkspaceExpanded, saveWorkspaceExpanded, WorkspaceListFold, workspaceListContainer, workspaceSectionRoot } from './workspaceFold.ts'
 import { NS } from './locales.ts'
-import { loadShowWorkspace, saveShowWorkspace } from './viewOptions.ts'
+import type { ConversationListView } from './viewOptions.ts'
+import { loadListView, loadShowWorkspace, saveListView, saveShowWorkspace } from './viewOptions.ts'
 import css from './RecentSessions.module.css'
 
 /** Refresh cadence of the trailing relative-time labels. */
@@ -239,6 +240,14 @@ export function statusLabel(row: RecentRow, t: RecentTranslate): string {
   return t('status.idle')
 }
 
+/** Heading of one status bucket, in the order the column reads the buckets. */
+const STATUS_GROUP_LABEL: Record<StatusBucket, 'status.group.waiting' | 'status.group.running' | 'status.group.completed' | 'status.group.idle'> = {
+  waiting: 'status.group.waiting',
+  running: 'status.group.running',
+  completed: 'status.group.completed',
+  idle: 'status.group.idle',
+}
+
 /**
  * The section's view-options menu: the workspace section header's own sliders
  * button and menu, borrowed element for element — the 28px icon button, the
@@ -248,30 +257,43 @@ export function statusLabel(row: RecentRow, t: RecentTranslate): string {
  * group, so every row toggles its own fact.
  * @param props.showWorkspace - whether rows carry the project-name line.
  * @param props.onToggleWorkspace - flip the project-name line.
+ * @param props.listView - which way the conversation column is organized.
+ * @param props.onListView - switch that organization. Choosing the current one keeps it.
  * @param props.t - locale seat.
  * @returns the menu.
  */
-function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, t }: {
+function ViewOptionsMenu({ showWorkspace, onToggleWorkspace, listView, onListView, t }: {
   showWorkspace: boolean
   onToggleWorkspace: () => void
+  listView: ConversationListView
+  onListView: (view: ConversationListView) => void
   t: RecentTranslate
 }): ReactNode {
   const [open, setOpen] = useState(false)
+  const selected = [listView === 'status' ? 'view-status' : 'view-timeline']
+  if (showWorkspace) selected.push('show-workspace')
   return (
     <Menu
       open={open}
       onClose={() => { setOpen(false) }}
       items={[
         { type: 'label', id: 'view.label', text: t('view.options') },
+        { id: 'view-timeline', label: t('view.timeline') },
+        { id: 'view-status', label: t('view.status') },
+        { type: 'separator', id: 'view.separator' },
         {
           id: 'show-workspace',
           label: t('view.showWorkspace'),
           icon: <IconFolderCloseRegular size={14} />,
         },
       ]}
-      selectedIds={showWorkspace ? ['show-workspace'] : []}
+      selectedIds={selected}
       onSelect={(id) => {
         setOpen(false)
+        if (id === 'view-timeline' || id === 'view-status') {
+          onListView(id === 'view-status' ? 'status' : 'timeline')
+          return
+        }
         if (id === 'show-workspace') onToggleWorkspace()
       }}
       align="end"
@@ -625,10 +647,19 @@ export function RecentSessions(
   // pinned conversation stays pinned; hiding the block just clears the column's
   // top for this visit.
   const [pinnedFolded, setPinnedFolded] = useState(false)
+  // Which status buckets are folded away. Like the section's own fold this is a
+  // state of the moment: folding 空闲 out of the way is a way to read the three
+  // attention buckets at a glance, not a preference that should outlive the
+  // visit — every bucket comes back open.
+  const [foldedBuckets, setFoldedBuckets] = useState<ReadonlySet<StatusBucket>>(() => new Set())
   const [rendered, setRendered] = useState(RECENT_PAGE_SIZE)
   // The project-name line is a setting rather than a look, so unlike the folds
   // below it survives the column closing and the page reloading.
   const [showWorkspace, setShowWorkspace] = useState(() => loadShowWorkspace())
+  // Which way the column organizes conversations is a setting, like the project
+  // line: it survives the column closing and the page reloading. Timeline is
+  // the column as it shipped; status replaces that column with one group per state.
+  const [listView, setListView] = useState<ConversationListView>(() => loadListView())
   // Which groups show is a setting, not a look: the operator asked to see every
   // project, so the choice is restored from the local store and survives both
   // the column closing and the page reloading. The section's own collapse is a
@@ -673,6 +704,17 @@ export function RecentSessions(
     pinnedSessionIds: workspaces.pinnedSessionIds,
     ungroupedLabel: t('workspace.ungrouped'),
   }), [list, status, workspaces, t])
+  // The status view reads the same catalog, pinned conversations included: the
+  // pin is a mark on the row there, not a second copy of the conversation.
+  const statusGroups = useMemo(() => deriveStatusGroups({
+    list,
+    status,
+    workspaces: workspaces.items,
+    archivedSessionIds: workspaces.archivedSessionIds,
+    pinnedSessionIds: workspaces.pinnedSessionIds,
+    ungroupedLabel: t('workspace.ungrouped'),
+  }), [list, status, workspaces, t])
+  const idleCount = statusGroups.find(group => group.bucket === 'idle')?.rows.length ?? 0
 
   // Archiving a Session that still runs is the Host's call to refuse, and the
   // refusal is what raises the shell's stop-and-archive question. A refusal for
@@ -735,6 +777,13 @@ export function RecentSessions(
   useEffect(() => fold.start(), [fold])
   useEffect(() => { fold.setExpanded(workspaceExpanded) }, [fold, workspaceExpanded])
   useEffect(() => { fold.setCollapsed(workspaceCollapsed) }, [fold, workspaceCollapsed])
+  // The status view is the whole conversation column, so the project tree steps
+  // aside while it is showing. An empty catalog leaves the tree alone: there is
+  // nothing for the status groups to replace it with.
+  const hasConversations = rows.length > 0 || pinnedRows.length > 0
+  useEffect(() => {
+    fold.setSuppressed(listView === 'status' && hasConversations)
+  }, [fold, listView, hasConversations])
   // Folding the section away also ends the "show every project" choice, so
   // reopening the section returns to the folded default of the newest few —
   // the viewport change and the list choice share one fate.
@@ -754,6 +803,12 @@ export function RecentSessions(
     setRecentFolded(false)
     setRendered(RECENT_PAGE_SIZE)
   }, [wide])
+  // Each view windows its own tail. Switching back must not keep a window the
+  // other view grew.
+  useEffect(() => { setRendered(RECENT_PAGE_SIZE) }, [listView])
+  // The timeline windows the whole list. The status view windows only the idle
+  // bucket; the three attention buckets are always shown whole.
+  const pagingTotal = listView === 'status' ? idleCount : rows.length
 
   // Reaching the end of the rendered window loads the next page of older
   // sessions. The marker sits at that end and the column's own scroller is the
@@ -765,11 +820,11 @@ export function RecentSessions(
     if (marker === null || area === undefined) return
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some(entry => entry.isIntersecting)) return
-      setRendered(current => growWindow(current, rows.length))
+      setRendered(current => growWindow(current, pagingTotal))
     }, { root: area, rootMargin: `0px 0px ${LOAD_AHEAD_PX}px 0px` })
     observer.observe(marker)
     return () => { observer.disconnect() }
-  }, [area, rendered, rows.length])
+  }, [area, rendered, pagingTotal])
 
   if (!wide || (rows.length === 0 && pinnedRows.length === 0)) return null
   const visibleRows = rows.slice(0, rendered)
@@ -809,17 +864,22 @@ export function RecentSessions(
     </div>
   )
 
+  const chooseListView = (view: ConversationListView) => {
+    setListView(view)
+    saveListView(view)
+  }
+  const sectionTitle = listView === 'status' ? t('section.status') : t('section.recent')
   const body = (
-    <div ref={section} className={css.section} data-slot="sidebar.recent.section">
+    <div ref={section} className={css.section} data-slot="sidebar.recent.section" data-view={listView}>
       <div className={css.header}>
         <button
           type="button"
           className={css.headerToggle}
           aria-expanded={!recentFolded}
-          aria-label={t('section.recent')}
+          aria-label={sectionTitle}
           onClick={() => { setRecentFolded(current => !current) }}
         >
-          {t('section.recent')}
+          {sectionTitle}
           <IconChevronRightOutlineRegular className={recentFolded ? css.chevron : `${css.chevron} ${css.chevronOpen}`} />
         </button>
         <ViewOptionsMenu
@@ -830,10 +890,12 @@ export function RecentSessions(
               return !current
             })
           }}
+          listView={listView}
+          onListView={chooseListView}
           t={t}
         />
       </div>
-      {!recentFolded && <ul className={css.list}>
+      {!recentFolded && listView === 'timeline' && <ul className={css.list}>
         {visibleRows.map((row, index) => (
           <RecentRowItem
             key={row.id}
@@ -851,6 +913,53 @@ export function RecentSessions(
           <li ref={sentinel} className={css.sentinel} aria-hidden="true" />
         )}
       </ul>}
+      {!recentFolded && listView === 'status' && statusGroups.map(group => {
+        const shown = group.bucket === 'idle' ? group.rows.slice(0, rendered) : group.rows
+        const bucketFolded = foldedBuckets.has(group.bucket)
+        const panelId = `recent-status-${group.bucket}`
+        return (
+          <div key={group.bucket} className={css.statusGroup}>
+            <button
+              type="button"
+              className={css.groupHeading}
+              aria-expanded={!bucketFolded}
+              aria-controls={bucketFolded ? undefined : panelId}
+              onClick={() => {
+                setFoldedBuckets((current) => {
+                  const next = new Set(current)
+                  if (next.has(group.bucket)) next.delete(group.bucket)
+                  else next.add(group.bucket)
+                  return next
+                })
+              }}
+            >
+              <IconChevronRightOutlineRegular
+                className={bucketFolded ? css.chevron : `${css.chevron} ${css.chevronOpen}`}
+              />
+              {t(STATUS_GROUP_LABEL[group.bucket])}
+              <span className={css.pinnedCount}>{group.rows.length}</span>
+            </button>
+            {!bucketFolded && <ul id={panelId} className={css.list}>
+              {shown.map(row => (
+                <RecentRowItem
+                  key={row.id}
+                  row={row}
+                  now={now}
+                  t={t}
+                  actions={actions}
+                  onArchive={archiveRow}
+                  onRename={renameRow}
+                  showWorkspace
+                  separatesGroups={false}
+                />
+              ))}
+              {group.bucket === 'idle' && shown.length < group.rows.length && (
+                <li ref={sentinel} className={css.sentinel} aria-hidden="true" />
+              )}
+            </ul>}
+          </div>
+        )
+      })}
       {archiveRequest !== undefined && (
         <ArchiveConfirm
           request={archiveRequest}
@@ -873,12 +982,15 @@ export function RecentSessions(
   // The two blocks portal to two different hosts: the 置顶 area in front of the
   // workspace section's header (a standing block of the sidebar, above the
   // 工作区 label), the recent list at the end of the workspace list's scroll
-  // area (the column's last content, below the project tree).
+  // area (the column's last content, below the project tree). The status view
+  // does not portal the pinned block: those conversations already sit in their
+  // status group, and a second copy would put the same one in the column twice.
   if (sectionRoot === undefined || area === undefined) return null
+  const showBody = listView === 'status' ? statusGroups.length > 0 : rows.length > 0
   return (
     <>
-      {pinnedBody !== false && createPortal(pinnedBody, sectionRoot)}
-      {rows.length > 0 && createPortal(body, area)}
+      {listView === 'timeline' && pinnedBody !== false && createPortal(pinnedBody, sectionRoot)}
+      {showBody && createPortal(body, area)}
     </>
   )
 }

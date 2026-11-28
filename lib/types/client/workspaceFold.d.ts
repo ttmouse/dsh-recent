@@ -219,6 +219,13 @@ export declare class WorkspaceListFold {
     private readonly options;
     private collapsed;
     private expanded;
+    /**
+     * The status view owns the column: the project tree and its header step
+     * aside so the same conversations are not listed a second time. The fold's
+     * own collapsed/expanded choice is left untouched and comes back when the
+     * status view leaves.
+     */
+    private suppressed;
     /** Set by {@link dispose}: a disposed layer never writes again, not even from a queued apply. */
     private disposed;
     /** Group keys the operator unfolded past {@link SESSION_FOLD_LIMIT} sessions. */
@@ -257,6 +264,13 @@ export declare class WorkspaceListFold {
      * @param collapsed - true hides the list, leaving the header as the row that brings it back.
      */
     setCollapsed(collapsed: boolean): void;
+    /**
+     * Hide or restore the project tree. While suppressed, every group and the
+     * section header stay out of sight and the fold row is not offered; the
+     * stored fold choice is not changed.
+     * @param suppressed - true while another view is showing these conversations.
+     */
+    setSuppressed(suppressed: boolean): void;
     /**
      * Fold or unfold the list.
      * @param expanded - true shows every group, false keeps the fold limit.

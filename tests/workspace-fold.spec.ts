@@ -1031,6 +1031,29 @@ describe('the unfolded choice in the local store', () => {
   })
 })
 
+describe('the status view stepping the project tree aside', () => {
+  it('hides every group and the section header, then restores both', () => {
+    const container = mountSidebar(6)
+    const { fold } = makeFold()
+    const dispose = fold.start()
+    expect(foldRow()?.textContent).toBe('show 1 more')
+
+    fold.setSuppressed(true)
+
+    for (const group of groupSections(container)) expect(group.style.display).toBe('none')
+    expect(sectionHeader().style.display).toBe('none')
+    expect(foldRow()).toBeNull()
+
+    fold.setSuppressed(false)
+
+    expect(sectionHeader().style.display).toBe('')
+    expect(visibleTexts(container)).toHaveLength(5)
+    expect(foldRow()?.textContent).toBe('show 1 more')
+    dispose()
+    expect(sectionHeader().style.display).toBe('')
+  })
+})
+
 describe('one owner per document, and no leftover controls', () => {
   it('drops the copy of its controls an earlier mount left in the shell DOM', () => {
     const container = mountSidebar(6)
@@ -1075,6 +1098,7 @@ describe('one owner per document, and no leftover controls', () => {
     fold.refresh()
     fold.setExpanded(true)
     fold.setCollapsed(true)
+    fold.setSuppressed(true)
     fold.dispose()
     expect(document.querySelectorAll(`[${FOLD_ROW_ATTRIBUTE}]`)).toHaveLength(0)
     expect(chevron()).toBeNull()

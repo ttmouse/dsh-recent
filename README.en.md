@@ -27,6 +27,16 @@ list does not fold: scrolling to the end of what is rendered loads older
 sessions, so one wheel over the column carries from the project tree into
 history.
 
+View options also offer a third way to read the same conversations: **by
+status**. The project folders and the time line step aside, and each
+conversation appears once, under needs you, running, unread, or idle. A group
+with nothing in it is left out. Every group has its own fold arrow and keeps its
+count while folded, so 431 idle conversations can be put away in one click. The
+first three are shown whole; idle keeps paging as you scroll. Pinned
+conversations are not a separate block in this view — the pin stays a mark on
+the row — and project names always show, because the column is no longer grouped
+by project. Choosing "By recent" restores the column as it was.
+
 ## Features
 
 - **Flat time line** — every session that holds history, across all

@@ -3,7 +3,7 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { derivePinnedRows, deriveRecentRows, growWindow, RECENT_PAGE_SIZE } from '../src/client/rows.ts'
+import { derivePinnedRows, deriveRecentRows, deriveStatusGroups, growWindow, RECENT_PAGE_SIZE, statusBucket } from '../src/client/rows.ts'
 
 const sid = (value: string): SessionId => value as SessionId
 const wid = (value: string): WorkspaceId => value as WorkspaceId
@@ -297,6 +297,71 @@ describe('derivePinnedRows', () => {
   it('holds nothing when no session is pinned', () => {
     const rows = derivePinnedRows({ ...base, list: listState([summary('a', { updatedAt: 1 })]) })
     expect(rows).toEqual([])
+  })
+})
+
+describe('deriveStatusGroups', () => {
+  it('puts each conversation in one bucket, attention first, newest first inside it', () => {
+    const list = listState([
+      summary('idle-new', { updatedAt: 500 }),
+      summary('idle-old', { updatedAt: 100 }),
+      summary('live', { updatedAt: 200 }),
+      summary('done', { updatedAt: 300 }),
+      summary('asks', { updatedAt: 50 }),
+      summary('live-and-asks', { updatedAt: 400 }),
+    ])
+    const groups = deriveStatusGroups({
+      ...base,
+      list,
+      status: statusOf({
+        live: { running: true },
+        done: { completionUnread: true },
+        asks: { pendingInteraction: { key: 'q1', kind: 'question', sessionId: sid('asks') } },
+        'live-and-asks': {
+          running: true,
+          pendingInteraction: { key: 'a1', kind: 'approval', sessionId: sid('live-and-asks') },
+        },
+      }),
+    })
+    expect(groups.map(group => group.bucket)).toEqual(['waiting', 'running', 'completed', 'idle'])
+    expect(groups.map(group => group.rows.map(row => row.id))).toEqual([
+      ['live-and-asks', 'asks'],
+      ['live'],
+      ['done'],
+      ['idle-new', 'idle-old'],
+    ])
+    expect(statusBucket(groups[0]!.rows[0]!)).toBe('waiting')
+  })
+
+  it('keeps a pinned conversation in its bucket instead of dropping it', () => {
+    const list = listState([summary('marked', { updatedAt: 10 })])
+    const groups = deriveStatusGroups({
+      ...base,
+      list,
+      pinnedSessionIds: [sid('marked')],
+      status: statusOf({
+        marked: { pendingInteraction: { key: 'p1', kind: 'plan-review', sessionId: sid('marked') } },
+      }),
+    })
+    expect(groups.map(group => [group.bucket, group.rows.map(row => row.id)])).toEqual([
+      ['waiting', ['marked']],
+    ])
+  })
+
+  it('omits an empty bucket and still hides archived, blank, and subagent rows', () => {
+    const list = listState([
+      summary('kept', { updatedAt: 10 }),
+      summary('child', { updatedAt: 20, origin: 'subagent' }),
+      summary('archived', { updatedAt: 30 }),
+      summary('blank', { updatedAt: 40, blank: true }),
+    ])
+    const groups = deriveStatusGroups({
+      ...base,
+      list,
+      archivedSessionIds: [sid('archived')],
+    })
+    expect(groups.map(group => group.bucket)).toEqual(['idle'])
+    expect(groups[0]?.rows.map(row => row.id)).toEqual(['kept'])
   })
 })
 

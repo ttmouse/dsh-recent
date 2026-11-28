@@ -8,7 +8,14 @@ export type RecentKey =
   | 'section.recent'
   | 'section.pinned'
   | 'view.options'
+  | 'view.timeline'
+  | 'view.status'
   | 'view.showWorkspace'
+  | 'section.status'
+  | 'status.group.waiting'
+  | 'status.group.running'
+  | 'status.group.completed'
+  | 'status.group.idle'
   | 'fold.expandWorkspaces'
   | 'fold.expandSessions'
   | 'fold.collapse'
@@ -63,7 +70,14 @@ export const zh: Record<RecentKey, string> = {
   'section.recent': '最近',
   'section.pinned': '置顶',
   'view.options': '视图选项',
+  'view.timeline': '按最近',
+  'view.status': '按状态',
   'view.showWorkspace': '显示项目名称',
+  'section.status': '状态',
+  'status.group.waiting': '等你处理',
+  'status.group.running': '进行中',
+  'status.group.completed': '完成未读',
+  'status.group.idle': '空闲',
   'fold.expandWorkspaces': '展开其余 {n} 个工作区',
   'fold.expandSessions': '展开其余 {n} 个对话',
   'fold.collapse': '收起',
@@ -108,7 +122,14 @@ export const en: Record<RecentKey, string> = {
   'section.recent': 'Recent',
   'section.pinned': 'Pinned',
   'view.options': 'View options',
+  'view.timeline': 'By recent',
+  'view.status': 'By status',
   'view.showWorkspace': 'Show project names',
+  'section.status': 'Status',
+  'status.group.waiting': 'Needs you',
+  'status.group.running': 'Running',
+  'status.group.completed': 'Unread',
+  'status.group.idle': 'Idle',
   'fold.expandWorkspaces': 'Show {n} more workspaces',
   'fold.expandSessions': 'Show {n} more conversations',
   'fold.collapse': 'Show less',

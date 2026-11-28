@@ -225,3 +225,46 @@ export function deriveRecentRows(input: RecentRowsInput): RecentRow[] {
   })
   return rows
 }
+
+/** The status view's groups, in the order the column reads them. */
+export const STATUS_BUCKETS = ['waiting', 'running', 'completed', 'idle'] as const
+
+/** One status the status view groups a conversation under. */
+export type StatusBucket = typeof STATUS_BUCKETS[number]
+
+/** One non-empty status group, in {@link STATUS_BUCKETS} order. */
+export interface StatusGroup {
+  bucket: StatusBucket
+  rows: RecentRow[]
+}
+
+/**
+ * The one bucket a row belongs to. Same precedence the row's dot already uses:
+ * an interaction waiting on this user outranks live work, which outranks a
+ * finished-but-unread reminder. Idle is the rest, not a missing status.
+ * @param row - the derived row.
+ * @returns the bucket.
+ */
+export function statusBucket(row: Pick<RecentRow, 'pending' | 'running' | 'completed'>): StatusBucket {
+  if (row.pending !== undefined) return 'waiting'
+  if (row.running) return 'running'
+  if (row.completed) return 'completed'
+  return 'idle'
+}
+
+/**
+ * Derive the status view: every visible conversation, pinned ones included,
+ * each in exactly one bucket. Empty buckets are omitted. Within a bucket the
+ * newest update leads. The section windows only the idle bucket; the three
+ * attention buckets are returned whole.
+ * @param input - the same derivation input {@link deriveRecentRows} reads.
+ * @returns the non-empty groups.
+ */
+export function deriveStatusGroups(input: RecentRowsInput): StatusGroup[] {
+  const buckets: Record<StatusBucket, RecentRow[]> = { waiting: [], running: [], completed: [], idle: [] }
+  for (const row of visibleRowsById(input).values()) buckets[statusBucket(row)].push(row)
+  for (const bucket of STATUS_BUCKETS) {
+    buckets[bucket].sort((a, b) => (b.updatedAt !== a.updatedAt ? b.updatedAt - a.updatedAt : a.id < b.id ? -1 : 1))
+  }
+  return STATUS_BUCKETS.filter(bucket => buckets[bucket].length > 0).map(bucket => ({ bucket, rows: buckets[bucket] }))
+}

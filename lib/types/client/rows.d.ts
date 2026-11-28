@@ -125,4 +125,30 @@ export declare function derivePinnedRows(input: RecentRowsInput): RecentRow[];
  * @returns rows in render order.
  */
 export declare function deriveRecentRows(input: RecentRowsInput): RecentRow[];
+/** The status view's groups, in the order the column reads them. */
+export declare const STATUS_BUCKETS: readonly ["waiting", "running", "completed", "idle"];
+/** One status the status view groups a conversation under. */
+export type StatusBucket = typeof STATUS_BUCKETS[number];
+/** One non-empty status group, in {@link STATUS_BUCKETS} order. */
+export interface StatusGroup {
+    bucket: StatusBucket;
+    rows: RecentRow[];
+}
+/**
+ * The one bucket a row belongs to. Same precedence the row's dot already uses:
+ * an interaction waiting on this user outranks live work, which outranks a
+ * finished-but-unread reminder. Idle is the rest, not a missing status.
+ * @param row - the derived row.
+ * @returns the bucket.
+ */
+export declare function statusBucket(row: Pick<RecentRow, 'pending' | 'running' | 'completed'>): StatusBucket;
+/**
+ * Derive the status view: every visible conversation, pinned ones included,
+ * each in exactly one bucket. Empty buckets are omitted. Within a bucket the
+ * newest update leads. The section windows only the idle bucket; the three
+ * attention buckets are returned whole.
+ * @param input - the same derivation input {@link deriveRecentRows} reads.
+ * @returns the non-empty groups.
+ */
+export declare function deriveStatusGroups(input: RecentRowsInput): StatusGroup[];
 //# sourceMappingURL=rows.d.ts.map
