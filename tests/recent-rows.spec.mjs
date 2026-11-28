@@ -206,6 +206,17 @@ describe('recent row hover geometry', () => {
     expect(ruleBody('.list')).not.toMatch(/gap/)
   })
 
+  it('breaks the running block from the idle rows with the column\'s own 4px step', () => {
+    // One step for every group boundary in the column: the shell separates two
+    // workspace sections with 4px and the status view separates two cards of one
+    // bucket with 4px, so the running/idle break cannot be a number of its own
+    // (a 10px hole with no heading above it read as a mistake, 2026-11-29).
+    const gap = ruleBody('.groupGap')
+    expect(gap, 'the running/idle boundary needs its own gap').toBeDefined()
+    expect(gap).toMatch(/margin-top:\s*4px/)
+    expect(ruleBody('.row'), 'the gap lives on the li, never on the row box').not.toMatch(/margin/)
+  })
+
   it('paints the current row\'s fill on the same inset layer', () => {
     // The two highlighted states have to look like each other and like the
     // hover: same fill, same gutter, same radius — one rule, three selectors.
