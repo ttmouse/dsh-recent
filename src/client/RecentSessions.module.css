@@ -139,10 +139,10 @@
 }
 
 /* A current row and the one under the pointer both paint a full-height fill.
-   With no gap those fills touch and read as one block. 4px is the gutter the
-   fill already keeps at each side, so the card floats on every side. The
-   timeline list stays flush with the tree. */
-.statusGroup .list {
+   With no gap those fills touch and read as one block (2026-11-29, 豆爸, seen
+   in the timeline too). 4px is the gutter the fill already keeps at each side,
+   so the card floats on every side. */
+.list {
   display: flex;
   flex-direction: column;
   gap: 4px;

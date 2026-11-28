@@ -199,11 +199,10 @@ describe('recent row hover geometry', () => {
     expect(tsx).toMatch(/aria-selected=\{row\.current\}/)
   })
 
-  it('keeps a 4px gap between status rows so two highlighted cards stay apart', () => {
-    const list = ruleBody('.statusGroup .list')
-    expect(list, 'status rows need their own gap; the timeline list stays flush').toBeDefined()
+  it('keeps a 4px gap between rows so two highlighted cards stay apart', () => {
+    const list = ruleBody('.list')
+    expect(list, 'every list in the section needs the gap: status and timeline alike').toBeDefined()
     expect(list).toMatch(/gap:\s*4px/)
-    expect(ruleBody('.list')).not.toMatch(/gap/)
   })
 
   it('breaks the running block from the idle rows with the column\'s own 4px step', () => {
