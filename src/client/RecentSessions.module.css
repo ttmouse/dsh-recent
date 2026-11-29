@@ -1,9 +1,12 @@
 /* The 最近 section plus the fold row both lists share. Metrics are copied from
    the shell's own sidebar (section header 36px / 14px tertiary; session rows
-   32px / 0 8px; fold row 28px / 6px 12px 0 6px at 14px) so the workspace list above
-   and the recent list below read as one column. Row colors come from the
-   theme's semantic aliases; the rows float nothing — a hover shows the fill
-   and swaps the trailing cell, and no card rises above the list. */
+   32px; fold row 28px at 14px) so the workspace list above and the recent list
+   below read as one column. The inline rhythm is not copied: it is read from
+   the shell's own tokens (`--dsh-sidebar-row-padding`,
+   `--dsh-sidebar-label-gap`), because 0.2.2-rc.5 widened both and a pinned
+   number starts every row beside the tree. Row colors come from the theme's
+   semantic aliases; the rows float nothing — a hover shows the fill and swaps
+   the trailing cell, and no card rises above the list. */
 
 .section {
   /* The column's last content: the section keeps its natural height and never
@@ -34,7 +37,12 @@
   width: 100%;
   height: 36px;
   margin-bottom: 4px;
-  padding-left: 4px;
+  /* The shell's own header inset. 0.2.2-rc.5 moved it onto
+     `--dsh-sidebar-row-padding` (12px there), so a hardcoded 4px left the
+     最近 label ~6px left of the 工作区 label right above it (2026-11-29, 豆爸:
+     左侧的文字没有对齐). The fallback is the value this file pinned against the
+     shell that hardcoded 4px. */
+  padding-left: var(--dsh-sidebar-row-padding, 4px);
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -158,7 +166,9 @@
   gap: 4px;
   width: 100%;
   height: 28px;
-  padding: 0 8px;
+  /* Bucket headings open the same left column as the section header above
+     them, so all of the column's labels share one inset. */
+  padding: 0 var(--dsh-sidebar-row-padding, 8px);
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
@@ -195,10 +205,10 @@
   padding: 0;
 }
 
-/* One session row: the shell's own session-row metrics (32px tall, no gap, 8px
-   inline start plus the workspace indent variable, medium radius) so the
-   workspace tree above and the recent list below are one column of identical
-   rows.
+/* One session row: the shell's own session-row metrics (32px tall, no gap,
+   the shell's row padding plus the workspace indent variable, medium radius) so
+   the workspace tree above and the recent list below are one column of
+   identical rows.
 
    The highlight is an *inset layer*, not the row's own background: the fill is
    painted by {@link .row::before}, which spans the row's full height but stops
@@ -225,7 +235,11 @@
   width: 100%;
   height: 32px;
   padding: 0 8px;
-  padding-inline-start: calc(8px + var(--dsh-workspace-indent, 0px));
+  /* The shell's own row inset: its session rows put a transparent
+     `--dsh-sidebar-paint-inset` border over the same padding, so the text
+     itself starts at exactly the padding. 0.2.2-rc.5 raised that padding to
+     12px; a hardcoded 8px started every row 6px left of the tree above it. */
+  padding-inline-start: calc(var(--dsh-sidebar-row-padding, 8px) + var(--dsh-workspace-indent, 0px));
   border: none;
   border-radius: var(--dsw-radius-md);
   background: transparent;
@@ -275,13 +289,14 @@
 }
 
 /* The project-name line: the search-result workspace line's own type and
-   color (12px tertiary), indented 20px to start under the title — the 16px
-   state cell plus the title's 4px inline margin. */
+   color (12px tertiary), indented past the state cell so it starts under the
+   title — the 16px cell plus the shell's own label gap (4px in the shell this
+   file was written against, 6px since 0.2.2-rc.5). */
 .workspace {
   flex: 0 0 100%;
   box-sizing: border-box;
   min-width: 0;
-  padding-left: 20px;
+  padding-left: calc(16px + var(--dsh-sidebar-label-gap, 4px));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -305,7 +320,9 @@
 .title {
   flex: 1;
   min-width: 0;
-  margin: 0 6px 0 4px;
+  /* The gap between the state cell and the title is the shell's own label gap,
+     so a title starts where the shell's session titles start. */
+  margin: 0 6px 0 var(--dsh-sidebar-label-gap, 4px);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -423,15 +440,16 @@
 }
 
 /* The workspace list's fold row ("展开其余 N 个工作区…"), injected into the
-   shell's DOM and carrying the owner attribute instead of a hashed class. Row
-   metrics follow the shell's own session overflow control (28px, radius 8), but
-   the type is the section's own: 14px like the section header, in a dimmed
-   tertiary (tertiary at ~37%) that reads as a control, not as a session row. */
+   shell's DOM and carrying the owner attribute instead of a hashed class. It
+   closes the whole list, so its label opens the section-label column (the same
+   inset as 工作区 / 最近) rather than the session-row column; the type is the
+   section's own: 14px like the section header, in a dimmed tertiary (tertiary
+   at ~37%) that reads as a control, not as a session row. */
 [data-dsh-recent-fold] {
   flex: none;
   width: 100%;
   height: 28px;
-  padding: 6px 12px 0 6px;
+  padding: 6px var(--dsh-sidebar-row-padding, 12px) 0 var(--dsh-sidebar-row-padding, 6px);
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -448,14 +466,15 @@
 
 /* One group's session overflow row ("展开其余 N 个对话…"). It sits among the
    shell's own rows, so it borrows the shell overflow control's exact metrics
-   (28px, radius sm, 12px type, tertiary) instead of the workspace fold row's —
-   the two rows never sit side by side, but each must read as its list's own. */
+   (28px, radius sm, 12px type, tertiary, and the same cell + label gap inset)
+   instead of the workspace fold row's — the two rows never sit side by side,
+   but each must read as its list's own. */
 [data-dsh-recent-session-overflow] {
   border: none;
   border-radius: var(--dsw-radius-sm);
   width: 100%;
   height: 28px;
-  padding: 0 12px 0 calc(28px + var(--dsh-workspace-indent, 0px));
+  padding: 0 12px 0 calc(var(--dsh-sidebar-row-padding, 8px) + 16px + var(--dsh-sidebar-label-gap, 4px) + var(--dsh-workspace-indent, 0px));
   cursor: pointer;
   text-align: left;
   color: var(--dsw-alias-label-tertiary);

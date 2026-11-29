@@ -216,6 +216,29 @@ describe('recent row hover geometry', () => {
     expect(ruleBody('.list')).toMatch(/gap:\s*4px/)
   })
 
+  it('takes the column\'s inline rhythm from the shell\'s own tokens', () => {
+    // The sidebar's left column has one inset per shell release: 0.2.0-rc.2
+    // hardcoded 8px row padding / 4px label gap; 0.2.2-rc.5 reads them from
+    // `--dsh-sidebar-row-padding` (12px) and `--dsh-sidebar-label-gap` (6px).
+    // Numbers pinned to the old shell left 最近's label and every recent row
+    // 6px left of the 工作区 tree above it (2026-11-29, 豆爸: 左侧的文字没有
+    // 对齐). The fallbacks keep the old column for a shell without the tokens.
+    expect(ruleBody('.row'), 'rows must start at the shell\'s row padding')
+      .toMatch(/padding-inline-start:\s*calc\(var\(--dsh-sidebar-row-padding, 8px\) \+ var\(--dsh-workspace-indent, 0px\)\)/)
+    expect(ruleBody('.title'), 'the title gap is the shell\'s label gap')
+      .toMatch(/margin:\s*0 6px 0 var\(--dsh-sidebar-label-gap, 4px\)/)
+    expect(ruleBody('.workspace'), 'the project line starts under the title')
+      .toMatch(/padding-left:\s*calc\(16px \+ var\(--dsh-sidebar-label-gap, 4px\)\)/)
+    expect(ruleBody('.header'), 'the 最近 label opens the same column as 工作区')
+      .toMatch(/padding-left:\s*var\(--dsh-sidebar-row-padding, 4px\)/)
+    expect(ruleBody('[data-dsh-recent-fold]'), 'the list fold row opens that column too')
+      .toMatch(/padding:\s*6px var\(--dsh-sidebar-row-padding, 12px\) 0 var\(--dsh-sidebar-row-padding, 6px\)/)
+    expect(ruleBody('[data-dsh-recent-session-overflow]'), 'a group\'s overflow row starts where its sessions do')
+      .toMatch(/var\(--dsh-sidebar-row-padding, 8px\) \+ 16px \+ var\(--dsh-sidebar-label-gap, 4px\)/)
+    expect(css, 'no inline start may stay pinned to the old shell\'s numbers')
+      .not.toMatch(/padding-inline-start:\s*calc\(8px/)
+  })
+
   it('paints the current row\'s fill on the same inset layer', () => {
     // The two highlighted states have to look like each other and like the
     // hover: same fill, same gutter, same radius — one rule, three selectors.
